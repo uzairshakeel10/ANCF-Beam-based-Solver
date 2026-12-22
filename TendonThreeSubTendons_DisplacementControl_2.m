@@ -161,9 +161,12 @@
     Boundary3.Type = "reduced"; % there are several types: full, reduced, positions, none
     
     % ########## Contact characteristics ######################################
-    ContactType = "Penalty"; % Options: "None", "Penalty", "NitscheLin"...
+    ContactType = "Penalty"; % Options: "None", "Penalty", "Lagrange", "PerturbedLagrange", "AugmentedLagrange" (settings: LagrangeSettings.m)
     ContactVariable.Penalty = 1e1;          % penalty parameter (runtime input, no rebuild)
     ContactVariable.Smoothing = 1e-5;       % [m] width of the smoothed penalty ramp; 0 = original hard penalty
+                                            % "PerturbedLagrange" and "AugmentedLagrange" need about 1e6, "Lagrange" does not use it
+    ContactVariable.Equality = false;       % Lagrange types only: true = gap is kept 0 (no penetration, no separation)
+    ContactVariable.InitialGap = "close";   % Lagrange types only: "keep" = the initial overlap of the facets (up to 0.05 mm) counts as zero gap
     Body1.ContactRole = "slave"; % Options: "master", "slave"
     Body2.ContactRole = "master";
     Body3.ContactRole = "master";
@@ -199,6 +202,11 @@
         Fext3 = Body3.Fext;
     
         Fext = [Fext1; Fext2; Fext3];
+        outer = 0;
+        ContactConverged = false;
+        while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
+        outer = outer + 1;
+
         for lambda = lambdaList
             if lambda < 1
                 fprintf("!!! Starting backtrack for lambda = %f !!!! \n",lambda)
@@ -206,7 +214,7 @@
     
             for ii=1:imax
                 tic;
-                [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc] = Newton_full_3Bodies(ii,Body1,Body2,Body3, ...
+                [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc,ContactVariable] = Newton_full_3Bodies(ii,Body1,Body2,Body3, ...
                     ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
                 % [u_bc,deltaf,Gap] = Newton_Broyden_3Bodies(ii,Body1,Body2,Body3, ...
                 %     ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
@@ -235,6 +243,9 @@
             if status
                 break;
             end
+        end
+
+        [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2,Body3},ContactType,ContactVariable);
         end
        if ~converged
            error('nan detected')

@@ -62,7 +62,7 @@ Boundary2.Type = "full"; % there are several types: full, reduced, positions, no
 % ########## Contact characteristics ######################################
 % ContactFiniteDiference is set above (Calculation adjustments); "Casadi"
 % supports only "Penalty" (no Nitsche_Casadi)
-ContactType = "Penalty"; % Options: "None", "Penalty", "Nitsche"
+ContactType = "Penalty"; % Options: "None", "Penalty", "Lagrange", "PerturbedLagrange", "AugmentedLagrange" (settings: LagrangeSettings.m)
 ContactVariable.Penalty = 1e8;      % penalty parameter (runtime input, no CasADi rebuild)
 ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = original hard penalty
 
@@ -102,6 +102,11 @@ for i=1:steps
     % alpha = 1e-2;
     % ContactVariable = alpha * min([max(Body1.Dvec) max(Body2.Dvec)]) * max([Body1.Length.Ln Body2.Length.Ln]); 
     
+    outer = 0;
+    ContactConverged = false;
+    while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
+    outer = outer + 1;
+
     for lambda = lambdaList
 
         if lambda < 1
@@ -112,7 +117,7 @@ for i=1:steps
             tic;
 
             % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
-            [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+            [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
                 
             % Separation
             Body1.u(Body1.bc) = Body1.u(Body1.bc) + lambda * u_bc(1:Body1.ndof);
@@ -137,6 +142,9 @@ for i=1:steps
             break;
         end
 
+    end
+
+    [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
     end
     
     Body1 = SaveResults(Body1,i,"last"); % options: "all", "last", each by (number) 

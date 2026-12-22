@@ -1,4 +1,4 @@
-function [PointsToProject,isoData,mask,pointNormals] = SelectingProjectedPoints(BodyToProject, Body, tol)
+function [PointsToProject,isoData,mask,pointNormals,PointIds] = SelectingProjectedPoints(BodyToProject, Body, tol)
 
     PointsToProject = BodyToProject.SurfacePoints;
     isoData = BodyToProject.IsoData;

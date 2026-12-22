@@ -1,4 +1,4 @@
-function [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc] = Newton_full_3Bodies(ii,Body1,Body2,Body3,ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd)
+function [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc,ContactVariable] = Newton_full_3Bodies(ii,Body1,Body2,Body3,ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd)
 % Newton step for three bodies with all three pairwise contacts.
 
 % The Newton step works on the numeric state (Body.q, Body.u). Symbolic
@@ -10,6 +10,32 @@ bc = [Body1.bc Body2.bc Body3.bc];
 n1 = Body1.TotalDofs;
 n2 = Body2.TotalDofs;
 n3 = Body3.TotalDofs;
+
+if IsLagrangeContact(ContactType)
+    % the multipliers are kept in ContactVariable between the iterations
+    if nargout < 7
+        error('Contact type "%s" needs the 7th output of Newton_full_3Bodies (ContactVariable).',ContactType);
+    end
+    [Ke1,Fe1] = InnerForce(Body1);
+    [Ke2,Fe2] = InnerForce(Body2);
+    [Ke3,Fe3] = InnerForce(Body3);
+    Prescribed = nargin >= 9;
+    if ~Prescribed
+        AppliedDisp = [];
+        bcInd = [];
+    end
+    [u_bc,deltaf,GapAll,ContactVariable,ff] = LagrangeStep({Body1,Body2,Body3},ContactType,ContactVariable, ...
+        blkdiag(full(Ke1),full(Ke2),full(Ke3)),[Fe1;Fe2;Fe3],Fext,1,AppliedDisp(:));
+    Gap = GapAll.Total;
+    GapMax.gap = GapAll.Maximum;
+    Reaction = ff(bcInd);
+    ff_bc = ff;
+    if ~Prescribed % same outputs as below
+        ff_bc = ff(bc);
+        u_bc = u_bc(bc);
+    end
+    return
+end
 
 % Contact forces and their contributions to the three-body system.
 Body1.ContactRole = "slave";

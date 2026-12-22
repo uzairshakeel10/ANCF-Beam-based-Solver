@@ -1,4 +1,4 @@
-function [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext)
+function [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext)
          
          bc = [Body1.bc Body2.bc];
 
@@ -6,6 +6,17 @@ function [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,Contact
          [Ke1,Fe1] = InnerForce(Body1);    
          [Ke2,Fe2] = InnerForce(Body2);
 
+
+         if IsLagrangeContact(ContactType)
+             % the multipliers are kept in ContactVariable between the iterations
+             if nargout < 4
+                 error('Contact type "%s" needs the 4th output: [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(...)',ContactType);
+             end
+             Ke = blkdiag(full(Ke1),full(Ke2));
+             [u,deltaf,Gap,ContactVariable] = LagrangeStep({Body1,Body2},ContactType,ContactVariable,Ke,[Fe1;Fe2],Fext,norm(Fext(bc)));
+             u_bc = u(bc);
+             return
+         end
 
          % Contact forces
          [Kc,Fc,Gap] = Contact(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference);

@@ -72,7 +72,7 @@ Boundary2.Type = "full"; % there are several types: full, reduced, positions, no
 
 % ########## Contact characteristics ######################################
 % Nitshe affected by Rotation field
-ContactType = "Penalty"; % Options: "None", "Penalty"
+ContactType = "Penalty"; % Options: "None", "Penalty", "Lagrange", "PerturbedLagrange", "AugmentedLagrange" (settings: LagrangeSettings.m)
 ContactVariable.Penalty = 1e10;      % penalty parameter (runtime input, no CasADi rebuild)
 ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = hard penalty
 Body1.ContactRole = "master"; % Options: "master", "slave"
@@ -99,10 +99,15 @@ for i=1:steps
 
     Fext = [Fext1; Fext2];
 
+    outer = 0;
+    ContactConverged = false;
+    while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
+    outer = outer + 1;
+
     for ii=1:imax
         tic;
         
-        [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
+        [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
         % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
         
         % Separation
@@ -119,6 +124,9 @@ for i=1:steps
             break;  
         end 
 
+    end
+
+    [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
     end
 
    Body1 = SaveResults(Body1,i,"last"); % options: "all", "last", each by (number) 

@@ -32,6 +32,9 @@ function [Kc,Fc,Gap] = Contact(Body1,Body2,ContactTypeName,ContactVariable,Conta
             case "Nitsche"
                 ContactType = @Nitsche;
         
+            case {"Lagrange","PerturbedLagrange","AugmentedLagrange"}
+                error("Contact type '%s' is supported only by Newton_full_2Bodies and Newton_full_3Bodies.", ContactTypeName);
+
             otherwise
                 error("Contact type '%s' is not implemented.", ContactTypeName);
         end
