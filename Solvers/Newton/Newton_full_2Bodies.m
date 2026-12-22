@@ -14,7 +14,9 @@ function [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,Contact
          Fe = [Fe1; Fe2];
          Ke = [Ke1 zeros(Body1.TotalDofs,Body2.TotalDofs);
                zeros(Body2.TotalDofs,Body1.TotalDofs) Ke2];   
-         K = Kc + Ke;
+         % Fc is the contact force acting on the bodies and Kc = dFc/dq
+         % (all contact paths), so K = dff/dq = Ke - Kc.
+         K = Ke - Kc;
          ff =  Fe - Fext - Fc; % Fc as external force
 
          % Calculations

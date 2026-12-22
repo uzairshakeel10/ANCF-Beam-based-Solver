@@ -121,6 +121,28 @@ function Body = Materials(Body, MaterialName, Subtype)
                        param.a0 = [1 0 0]';   % fiber direction 
                        Body.FiberTwist = 0; % inner (fiber) pre-twist
 
+                   case "optimized_SEE_sol_A0007"    
+                       param.c10 = 53600;
+                       param.k1 = 1.109102064541229e+08;
+                       param.k2 = 0.662550455637722;      
+                       param.kappa = 0;      % fiber dipersion
+                       param.a0 = [1 0 0]';   % fiber direction 
+                       Body.FiberTwist = 0; % inner (fiber) pre-twist
+                  case "optimized_SEE_MG_A0007"    
+                       param.c10 = 53600;
+                       param.k1 = 3.220538712123896e+07;
+                       param.k2 = 0.280859847645486;      
+                       param.kappa = 0;      % fiber dipersion
+                       param.a0 = [1 0 0]';   % fiber direction 
+                       Body.FiberTwist = 0; % inner (fiber) pre-twist 
+                   case "optimized_SEE_LG_A0007"    
+                       param.c10 = 53600;
+                       param.k1 = 1.844084608890329e+07;
+                       param.k2 = 0.316580427598458;      
+                       param.kappa = 0;      % fiber dipersion
+                       param.a0 = [1 0 0]';   % fiber direction 
+                       Body.FiberTwist = 0; % inner (fiber) pre-twist 
+
                end
                  
    

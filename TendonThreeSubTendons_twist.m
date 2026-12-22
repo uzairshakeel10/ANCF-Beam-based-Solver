@@ -42,27 +42,29 @@ Body3.Twist.ro = norm(Center2 - Center3);
 
 % ########## Create FE Models #############################################
 ElementNumber1 = 1;
-Body1 = CreateFEM(Body1,ElementNumber1);
+Surfaces = "rectangulars"; % options: triangles, rectangulars
+Body1 = CreateFEM(Body1,ElementNumber1,Surfaces);
 ElementNumber2 = 1;
-Body2 = CreateFEM(Body2,ElementNumber2);
+Body2 = CreateFEM(Body2,ElementNumber2,Surfaces);
 ElementNumber3 = 1;
-Body3 = CreateFEM(Body3,ElementNumber3);
+Body3 = CreateFEM(Body3,ElementNumber3,Surfaces);
 
 % ########## Calculation adjustments ######################################
+ContactFiniteDiference = "Casadi";  % contact derivatives: "Matlab", "Matlab_automatic", "Casadi" (also selects AddTensors_Casadi)
 Body1.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body1.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body1.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body1 = AddTensors(Body1);
+Body1 = AddTensors(Body1,ContactFiniteDiference);
 
 Body2.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body2.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body2.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body2 = AddTensors(Body2);
+Body2 = AddTensors(Body2,ContactFiniteDiference);
 
 Body3.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body3.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body3.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body3 = AddTensors(Body3);
+Body3 = AddTensors(Body3,ContactFiniteDiference);
 
 % ########## Boundary Conditions ##########################################
 Force = 1e1;
@@ -92,9 +94,9 @@ Boundary3.Position = [];
 Boundary3.Type = "reduced"; % there are several types: full, reduced, positions, none
 
 % ########## Contact characteristics ######################################
-ContactFiniteDiference = "Matlab_automatic";  % Options: "Matlab", "Matlab_automatic"
 ContactType = "Penalty"; % Options: "None", "Penalty", "NitscheLin"...
-ContactVariable = 0.5e0;
+ContactVariable.Penalty = 0.5e0;      % penalty parameter (runtime input, no CasADi rebuild)
+ContactVariable.Smoothing = 1e-5;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = hard penalty
 Body1.ContactRole = "slave"; % Options: "master", "slave"
 Body2.ContactRole = "master";
 Body3.ContactRole = "master";
@@ -151,7 +153,7 @@ for i=1:steps
         
         Fc = Fc1_extend + Fc2_extend;     
         Kc = Kc1_extend + Kc2_extend;
-        Gap = Gap1.total + Gap2.total;
+        Gap = Gap1.Total + Gap2.Total;
             
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % inner forces
@@ -167,9 +169,9 @@ for i=1:steps
               zeros(Body2.TotalDofs,Body1.TotalDofs) Ke2 zeros(Body2.TotalDofs,Body3.TotalDofs);
               zeros(Body3.TotalDofs,Body1.TotalDofs+ Body2.TotalDofs) Ke3];
 
-        K = Kc + Ke;
+        K = Ke - Kc;  % Fc acts on the bodies, Kc = dFc/dq
 
-        ff =  Fe - Fext + Fc;
+        ff =  Fe - Fext - Fc;
 
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % Calculations

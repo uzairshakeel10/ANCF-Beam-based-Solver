@@ -1,4 +1,4 @@
-function [K,Fint] = InnerForce(Body,CalculateStiffness)
+function [K,Fint,Psi] = InnerForce(Body,CalculateStiffness)
         
         if nargin < 2 % some methods don't need to calculate stiffness matrix
             CalculateStiffness = true;
@@ -23,7 +23,7 @@ function [K,Fint] = InnerForce(Body,CalculateStiffness)
             Fe = zeros(ElementDofs,1);
 
             if strcmp(functionName, 'BeamANCF')
-                [K_loc, Fe] = BeamANCF(Body, ii, CalculateStiffness,FiniteDiference);
+                [K_loc, Fe,Psi] = BeamANCF(Body, ii, CalculateStiffness,FiniteDiference);
             else
                 error('Inner function is not defined')
             end    

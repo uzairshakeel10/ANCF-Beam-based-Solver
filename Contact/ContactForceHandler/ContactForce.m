@@ -19,12 +19,12 @@
                         
             Fc1 = 0.5 * (Fc1_1 + Fc1_2);
             Fc2 = 0.5 * (Fc2_1 + Fc2_2); 
-            Gap.total = 0.5 * (Gap1.total + Gap2.total);
+            Gap.Total = 0.5 * (Gap1.Total + Gap2.Total);
 
-            if Gap1.maximum> Gap2.maximum     
-                Gap.maximum = Gap1.maximum;
+            if Gap1.Maximum> Gap2.Maximum     
+                Gap.Maximum = Gap1.Maximum;
             else
-                Gap.maximum = Gap2.maximum;
+                Gap.Maximum = Gap2.Maximum;
             end    
 
         else

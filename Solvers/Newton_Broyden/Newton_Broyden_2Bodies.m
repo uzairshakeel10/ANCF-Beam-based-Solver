@@ -24,7 +24,9 @@ function [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii, Body1,Body2,ContactType,
             % assembley
             Ke = [Ke1 zeros(Body1.TotalDofs,Body2.TotalDofs);
                   zeros(Body2.TotalDofs,Body1.TotalDofs) Ke2];            
-            K = Kc + Ke;
+            % Fc acts on the bodies and Kc = dFc/dq, so K = dff/dq = Ke - Kc
+            % (same as Newton_full_2Bodies)
+            K = Ke - Kc;
 
             K_bc = K(bc,bc);  % applying dofs            
             Bn_m1 = inv(K_bc);

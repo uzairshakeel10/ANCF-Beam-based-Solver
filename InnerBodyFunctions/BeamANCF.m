@@ -1,10 +1,11 @@
-function [K_loc,Fe] = BeamANCF(Body,k,CalculateStiffness,FiniteDiference)
+function [K_loc,Fe,Psi] = BeamANCF(Body,k,CalculateStiffness,FiniteDiference)
      
     xloc = Body.xloc;
     ElementDofs = Body.ElementDofs;
     
     K_loc = zeros(ElementDofs,ElementDofs);  % initialization of local stiffness matrix
     Fe = zeros(ElementDofs,1);
+    Psi = zeros(1);
 
     uk=Body.u(xloc(k,:));  
     qk = Body.q(xloc(k,:));
@@ -70,9 +71,17 @@ function [K_loc,Fe] = BeamANCF(Body,k,CalculateStiffness,FiniteDiference)
                 
            case "Casadi"
                
-                for ii=1:Nint    % integration all over the element's volume               
-                    w = Gint(ii,4);                    
-                    [K_loc_point,F_loc_point] = Body.CasadiForce(qk,qk0,qk0f,Dvec,Gint(ii,1),Gint(ii,2),Gint(ii,3));
+                % the stored element functions (TensorDerivations/Beam/Casadi)
+                % return (K, F); newer ones may also return the energy Psi
+                withPsi = Body.CasadiForce.n_out >= 3;
+                for ii=1:Nint    % integration all over the element's volume
+                    w = Gint(ii,4);
+                    if withPsi
+                        [K_loc_point,F_loc_point,Psi_loc_point] = Body.CasadiForce(qk,qk0,qk0f,Dvec,Gint(ii,1),Gint(ii,2),Gint(ii,3));
+                        Psi = Psi + full(Psi_loc_point) * w;
+                    else
+                        [K_loc_point,F_loc_point] = Body.CasadiForce(qk,qk0,qk0f,Dvec,Gint(ii,1),Gint(ii,2),Gint(ii,3));
+                    end
                     Fe = Fe + full(F_loc_point) * w;
                     K_loc = K_loc + full(K_loc_point) * w;
                 end

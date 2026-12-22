@@ -34,15 +34,16 @@ ElementNumber2 = 8;
 Body2 = CreateFEM(Body2,ElementNumber2,Surfaces);
 
 % ########## Calculation adjustments ######################################
+ContactFiniteDiference = "Casadi";  % contact derivatives: "Matlab", "Matlab_automatic", "Casadi" (also selects AddTensors_Casadi)
 Body1.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, Matlab_automatic, AceGen
 Body1.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body1.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body1 = AddTensors(Body1);
+Body1 = AddTensors(Body1,ContactFiniteDiference);
 
 Body2.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, Matlab_automatic, AceGen
 Body2.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body2.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body2 = AddTensors(Body2);
+Body2 = AddTensors(Body2,ContactFiniteDiference);
 
 % ########## Boundary Conditions ##########################################
 % Body1 
@@ -71,10 +72,10 @@ Boundary2.Position.Z = [0 0];
 Boundary2.Type = "full"; % there are several types: full, reduced, positions, none
 
 % ########## Contact characteristics ######################################
-ContactFiniteDiference = "Matlab_automatic";  % Options: "Matlab", "Matlab_automatic"
 % TODO: rotation affects Nitsche
 ContactType = "Penalty"; % Options: "None", "Penalty", "NitscheLin", "Nitsche" 
-ContactVariable = 2e9;
+ContactVariable.Penalty = 2e9;      % penalty parameter (runtime input, no CasADi rebuild)
+ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = hard penalty
 
 Body1.ContactRole = "slave"; % Options: "master", "slave"
 Body2.ContactRole = "master";

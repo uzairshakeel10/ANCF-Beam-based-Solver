@@ -3,6 +3,9 @@ function visualization(Body,q,FaceColor,Show)
     
     if Show 
         vertices = Body.SurfacePointsFunction(q);
+        if isa(vertices,'casadi.DM')
+            vertices = full(vertices); % CasADi Function output -> double
+        end
         %feval(Body.SurfacefunctionName, Body, q);
  
         % DofID = xlocBeam(Body.DofsAtNode,1:Body.NodeNumber,1:3);

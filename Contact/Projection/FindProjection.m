@@ -1,6 +1,7 @@
 function [Outcome,Inside] = FindProjection(BodyToProject, Body)
         
         Outcome = [];
+        Inside = false; % stays false when no contact is possible
         tol = 2*sqrt(eps);                
         [PointsToProject,isoData,mask,pointNormals] = SelectingProjectedPoints(BodyToProject, Body, tol);
         contactPossible = any(mask);

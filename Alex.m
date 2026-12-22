@@ -14,13 +14,13 @@ Body1 = DefineElement(Body1,"Beam","ANCF",3333,"None");
 Body2 = DefineElement(Body2,"Beam","ANCF",3333,"None");  
 Body3 = DefineElement(Body3,"Beam","ANCF",3333,"None"); 
 % Material models: GOH (GOH), Neo-Hookean (Neo), 2- and 5- constant Mooney-Rivlin (Mooney2, Mooney5),  Kirhhoff-Saint-Venant (KS).
+% Geometry
+Body1 = Geometry(Body1,"MG_subj2_middle","Poigen", "Gauss");  % Cross Sections: Rectangular, Oval, C, Tendon
+Body2 = Geometry(Body2,"Sol_subj2_middle","Poigen", "Gauss");  % Itegration Scheme: Poigen, Standard
+Body3 = Geometry(Body3,"LG_subj2_middle","Poigen", "Gauss");  % Itegration Scheme: Poigen, Standard
 Body1 = Materials(Body1,"GOH","Alex"); 
 Body2 = Materials(Body2,"GOH","Alex"); 
 Body3 = Materials(Body3,'GOH',"Alex");
-% Geometry
-Body1 = Geometry(Body1,"MG_subj2_middle","Poigen");  % Cross Sections: Rectangular, Oval, C, Tendon
-Body2 = Geometry(Body2,"Sol_subj2_middle","Poigen");  % Itegration Scheme: Poigen, Standard
-Body3 = Geometry(Body3,"LG_subj2_middle","Poigen");  % Itegration Scheme: Poigen, Standard
 % ########### Set Bodies positions ########################################
 angle = 2;
 % Tendon twist
@@ -60,27 +60,29 @@ Body3.Rotation.Z = 0;
 % ########## Create FE Models #############################################
 
 ElementNumber1 = 1;
-Body1 = CreateFEM(Body1,ElementNumber1);
+Surfaces = "rectangulars"; % options: triangles, rectangulars
+Body1 = CreateFEM(Body1,ElementNumber1,Surfaces);
 ElementNumber2 = 1;
-Body2 = CreateFEM(Body2,ElementNumber2);
+Body2 = CreateFEM(Body2,ElementNumber2,Surfaces);
 ElementNumber3 = 1;
-Body3 = CreateFEM(Body3,ElementNumber3);
+Body3 = CreateFEM(Body3,ElementNumber3,Surfaces);
 
 % ########## Calculation adjustments ######################################
+ContactFiniteDiference = "Casadi";  % contact derivatives: "Matlab", "Matlab_automatic", "Casadi" (also selects AddTensors_Casadi)
 Body1.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body1.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body1.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body1 = AddTensors(Body1);
+Body1 = AddTensors(Body1,ContactFiniteDiference);
 
 Body2.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body2.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body2.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body2 = AddTensors(Body2);
+Body2 = AddTensors(Body2,ContactFiniteDiference);
 
 Body3.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body3.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body3.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body3 = AddTensors(Body3);
+Body3 = AddTensors(Body3,ContactFiniteDiference);
 
 
 totalArea = Body1.detF0*sum(Body1.Gint(:,4)) + Body2.detF0*sum(Body2.Gint(:,4)) + Body3.detF0*sum(Body3.Gint(:,4));
@@ -146,7 +148,8 @@ Boundary3.Type = "reduced"; % there are several types: full, reduced, positions,
 
 % ########## Contact characteristics ######################################
 ContactType = "Penalty"; % Options: "None", "Penalty", "NitscheLin"...
-ContactVariable = 1e1;
+ContactVariable.Penalty = 1e1;      % penalty parameter (runtime input, no CasADi rebuild)
+ContactVariable.Smoothing = 1e-5;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = hard penalty
 Body1.ContactRole = "master"; % Options: "master", "slave"
 Body2.ContactRole = "slave";
 Body3.ContactRole = "master";
@@ -184,7 +187,7 @@ for i=1:steps
         
        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % Contact forces
-        [Kc1,Fc1,Gap1] = Contact(Body1,Body2,ContactType,ContactVariable,ContactRegType);
+        [Kc1,Fc1,Gap1] = Contact(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference);
         Fc1_extend = [Fc1; zeros(Body3.TotalDofs,1)];
         Kc1_extend = [Kc1 zeros(Body1.TotalDofs+Body2.TotalDofs, Body3.TotalDofs);
                       zeros(Body3.TotalDofs,Body1.TotalDofs+Body2.TotalDofs + Body3.TotalDofs)];
@@ -192,7 +195,7 @@ for i=1:steps
             
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % Contact forces
-        [Kc2,Fc2,Gap2] = Contact(Body2,Body3,ContactType,ContactVariable,ContactRegType);
+        [Kc2,Fc2,Gap2] = Contact(Body2,Body3,ContactType,ContactVariable,ContactFiniteDiference);
         Fc2_extend = [zeros(Body1.TotalDofs,1); Fc2];
 
         Kc2_extend = [zeros(Body1.TotalDofs, Body1.TotalDofs + Body2.TotalDofs+Body3.TotalDofs);
@@ -200,7 +203,7 @@ for i=1:steps
         
         Fc = Fc1_extend + Fc2_extend;     
         Kc = Kc1_extend + Kc2_extend;
-        Gap = Gap1 + Gap2;
+        Gap = Gap1.Total + Gap2.Total;
             
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % inner forces
@@ -216,9 +219,9 @@ for i=1:steps
               zeros(Body2.TotalDofs,Body1.TotalDofs) Ke2 zeros(Body2.TotalDofs,Body3.TotalDofs);
               zeros(Body3.TotalDofs,Body1.TotalDofs+ Body2.TotalDofs) Ke3];
 
-        K = Kc + Ke;
+        K = Ke - Kc;  % Fc acts on the bodies, Kc = dFc/dq
 
-        ff =  Fe - Fext + Fc;
+        ff =  Fe - Fext - Fc;
 
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % Calculations

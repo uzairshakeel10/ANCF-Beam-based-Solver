@@ -21,7 +21,7 @@ Body2 = Materials(Body2,'KS');
 % ########### Set Bodies positions ########################################
 % Shift of Body1
 Body1.Shift.X = Body1.Length.X/2;
-Body1.Shift.Y = Body1.Length.Y;
+Body1.Shift.Y = 0.302; % just clears Body2 rotated by 45 deg (half height + half diagonal = 0.3018)
 Body1.Shift.Z = 3/4*Body1.Length.X;
 
 % Rotation (in degrees)
@@ -35,20 +35,22 @@ Body2.Rotation.Z = 0;
 % ########## Create FE Models #############################################
 
 ElementNumber1 = 4;
-Body1 = CreateFEM(Body1,ElementNumber1);
+Surfaces = "rectangulars"; % options: triangles, rectangulars
+Body1 = CreateFEM(Body1,ElementNumber1,Surfaces);
 ElementNumber2 = 4;
-Body2 = CreateFEM(Body2,ElementNumber2);
+Body2 = CreateFEM(Body2,ElementNumber2,Surfaces);
 
 % ########## Calculation adjustments ######################################
+ContactFiniteDiference = "Casadi";  % contact derivatives: "Matlab", "Matlab_automatic", "Casadi" (also selects AddTensors_Casadi)
 Body1.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body1.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body1.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body1 = AddTensors(Body1);
+Body1 = AddTensors(Body1,ContactFiniteDiference);
 
 Body2.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, AceGen
 Body2.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body2.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body2 = AddTensors(Body2);
+Body2 = AddTensors(Body2,ContactFiniteDiference);
 
 % ########## Boundary Conditions ##########################################
 % Body1 
@@ -69,10 +71,10 @@ Boundary2.Position = [];
 Boundary2.Type = "full"; % there are several types: full, reduced, positions, none
 
 % ########## Contact characteristics ######################################
-ContactFiniteDiference = "Matlab_automatic";  % Options: "Matlab", "Matlab_automatic"
 % Nitshe affected by Rotation field
 ContactType = "Penalty"; % Options: "None", "Penalty"
-ContactVariable = 1e10;
+ContactVariable.Penalty = 1e10;      % penalty parameter (runtime input, no CasADi rebuild)
+ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = hard penalty
 Body1.ContactRole = "master"; % Options: "master", "slave"
 Body2.ContactRole = "slave";
 
@@ -100,8 +102,8 @@ for i=1:steps
     for ii=1:imax
         tic;
         
-        % [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
-        [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+        [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
+        % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
         
         % Separation
         Body1.u(Body1.bc) = Body1.u(Body1.bc) + u_bc(1:Body1.ndof);
@@ -113,7 +115,7 @@ for i=1:steps
         titer=toc;
         titertot=titertot+titer;
 
-        if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.total)
+        if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.Total)
             break;  
         end 
 

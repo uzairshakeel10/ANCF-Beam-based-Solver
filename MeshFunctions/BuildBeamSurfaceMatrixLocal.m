@@ -32,7 +32,7 @@ function SurfaceShape = BuildBeamSurfaceMatrixLocal(Body)
 
             I(ind) = rows(j);
             J(ind) = DOFs;
-            V(ind) = Shape(j,:);
+            V(ind) = full(Shape(j,:));
 
             counter = counter + ElementDofs;
 

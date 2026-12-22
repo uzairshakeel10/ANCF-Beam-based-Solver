@@ -1,110 +1,144 @@
-function Body = AddTensors(Body)
-        
+function Body = AddTensors(Body, ContactFiniteDiference)
+% ContactFiniteDiference (optional): contact scheme of the problem. For
+% "Casadi" the CasADi version AddTensors_Casadi is used (symbolic Body.qSym,
+% CasADi Shape/SurfacePointsFunction needed by ContactForceCasadi);
+% otherwise (or if omitted) the standard tensors below are built.
+
+    if nargin >= 2 && string(ContactFiniteDiference) == "Casadi"
+        Body = AddTensors_Casadi(Body);
+        return
+    end
+
+    SolverRoot = fileparts(fileparts(mfilename('fullpath'))); % repository folder, independent of pwd
     path = 'TensorDerivations\' + Body.ElementType + '\' ;
     
     
     
-    TempRoot = fullfile(pwd, 'Temp'); % Creation of temporal folder   
+    TempRoot = fullfile(SolverRoot, 'Temp'); % Creation of temporal folder   
     % Create Temp root if missing
     if ~isfolder(TempRoot)
         mkdir(TempRoot);
     else 
         bodyFolder = fullfile(TempRoot, Body.Name);
-        if isfolder(bodyFolder)
-           rmdir(bodyFolder,'s');
-        end   
+        % if isfolder(bodyFolder)
+        %    warning('off', 'MATLAB:rmpath:DirNotFound');
+        %    rmdir(bodyFolder,'s');
+        %    warning('on', 'MATLAB:rmpath:DirNotFound')
+        % end   
     end
     
     % Create folder for the specific body
     bodyFolder = fullfile(TempRoot, Body.Name);
-    
+
+    % Rebuild the body folder every time: an existing folder may hold the
+    % functions of another element / material / scheme from an earlier run
+    % with the same body name (it would be used silently otherwise)
+    if isfolder(bodyFolder)
+        if any(strcmp(strsplit(matlabpath, pathsep), bodyFolder))
+            rmpath(bodyFolder);
+        end
+        rmdir(bodyFolder, 's');
+    end
+
     if ~isfolder(bodyFolder)
         mkdir(bodyFolder);
+        % Add shape function
+        ShapeFunctionFolder = fullfile(SolverRoot, 'TensorDerivations', Body.ElementType, 'Matlab', 'ShapeFunctions', Body.ElementName);
+        copyfile(fullfile(ShapeFunctionFolder, '*'), bodyFolder, 'f');  % Copy all files from source to bodyFolder
+    
+        % Construct the function name
+        function_name = 'ANCF'+Body.ElementName+Body.MaterialName;
+        
+        % Add files for inner energy calculations based on Matlab
+        srcFolder = fullfile(SolverRoot, 'MaterialsSecondKirhhoff');
+        srcFile = fullfile(srcFolder, Body.MaterialName + ".m"); 
+        destFile = fullfile(bodyFolder, 'PiolaSecondTensor.m');
+        copyfile(srcFile, destFile, 'f'); % force overwrite
+    
+    
+         switch Body.FiniteDiference 
+           case "AceGen"   
+                disp("For chosen finite difference scheme, deformations are ony finite and displacement-based")    
+                Body.DeformationType = "Finite";
+                Body.SolutionBase = "Displacement";
+                   
+    
+                pathAceGen = path + 'AceGen'; 
+                files = dir(fullfile(SolverRoot, pathAceGen, '**', function_name + '.m') );
+                    
+                if ~isempty(files) % Check 
+                    srcFile = fullfile(files(1).folder, files(1).name);
+                    destFile = fullfile(bodyFolder, 'AceGenForce.m');
+                    copyfile(srcFile, destFile, 'f'); 
+                        
+                    % some modifications to AceGen file for MEX
+                    lines = readlines(destFile);
+                        
+                    pattern_check = contains(lines(15), "persistent v") && contains(lines(16), "if size(v)<") && contains(lines(17), "v=zeros");
+                        
+                    if pattern_check
+                       % Extract the number N from 'v=zeros(N,...'
+                       n = regexp(lines(17), 'v\s*=\s*zeros\((\d+)', 'tokens', 'once');
+                       if ~isempty(n)
+                           lines(15) = "v=zeros(" + n{1} + ",'double');";
+                           lines(16) = "";
+                           lines(17) = "";
+                           lines(18) = "";
+                       end
+                     end
+                     writelines(lines, destFile);
+                       
+                else
+                    error('This element is not yet implemented in AceGen');  
+                end
+    
+           case {"Matlab", "Matlab_automatic"}   
+                                                
+                 if Body.SolutionBase == "Position"
+                    disp("For chosen finite difference and solution-based scheme, deformations are only finite")
+                    Body.DeformationType = "Finite"; 
+                 end
+               
+             case "Casadi"
+                import casadi.*
+                disp("For chosen finite difference scheme, deformations are ony finite and position-based")    
+                Body.DeformationType = "Finite";
+                Body.SolutionBase = "Position";
+                pathCasadi= path + 'Casadi';
+                files = dir(fullfile(SolverRoot, pathCasadi, '**', function_name + '.casadi') );
+                if ~isempty(files) % Check 
+                    srcFile = fullfile(files(1).folder, files(1).name);
+                    destFile = fullfile(bodyFolder, 'Casadi.casadi');
+                    copyfile(srcFile, destFile, 'f'); 
+                    Body.CasadiForce = Function.load(char(destFile));
+    
+                else
+                    error('This element is not yet implemented with Casadi');  
+                end
+    
+                 
+           otherwise
+                error('****** Choose correct Finite Diference scheme ******\n')
+         end    
+    
+         tensorPath = fullfile(SolverRoot, 'TensorDerivations');
+    
+        if isfolder(tensorPath)
+            pathsToRemove = strsplit(genpath(tensorPath), pathsep);
+            currentPaths = strsplit(path, pathsep);
+        
+            pathsToRemove = pathsToRemove(ismember(pathsToRemove, currentPaths));
+        
+            if ~isempty(pathsToRemove)
+                rmpath(strjoin(pathsToRemove, pathsep));
+            end
+        end
+    
+         addpath(bodyFolder);    
+         Body.BodyFolder = bodyFolder;
     end
     
-    % Add shape function
-    ShapeFunctionFolder = fullfile('TensorDerivations', Body.ElementType, 'Matlab', 'ShapeFunctions', Body.ElementName);
-    copyfile(fullfile(ShapeFunctionFolder, '*'), bodyFolder, 'f');  % Copy all files from source to bodyFolder
-
-    % Construct the function name
-    function_name = 'ANCF'+Body.ElementName+Body.MaterialName;
     
-    % Add files for inner energy calculations based on Matlab
-    srcFolder = fullfile(pwd, 'MaterialsSecondKirhhoff');
-    srcFile = fullfile(srcFolder, Body.MaterialName + ".m"); 
-    destFile = fullfile(bodyFolder, 'PiolaSecondTensor.m');
-    copyfile(srcFile, destFile, 'f'); % force overwrite
-
-
-     switch Body.FiniteDiference 
-       case "AceGen"   
-            disp("For chosen finite difference scheme, deformations are ony finite and displacement-based")    
-            Body.DeformationType = "Finite";
-            Body.SolutionBase = "Displacement";
-               
-
-            pathAceGen = path + 'AceGen'; 
-            files = dir(fullfile(pathAceGen, '**', function_name + '.m') );
-                
-            if ~isempty(files) % Check 
-                srcFile = fullfile(files(1).folder, files(1).name);
-                destFile = fullfile(bodyFolder, 'AceGenForce.m');
-                copyfile(srcFile, destFile, 'f'); 
-                    
-                % some modifications to AceGen file for MEX
-                lines = readlines(destFile);
-                    
-                pattern_check = contains(lines(15), "persistent v") && contains(lines(16), "if size(v)<") && contains(lines(17), "v=zeros");
-                    
-                if pattern_check
-                   % Extract the number N from 'v=zeros(N,...'
-                   n = regexp(lines(17), 'v\s*=\s*zeros\((\d+)', 'tokens', 'once');
-                   if ~isempty(n)
-                       lines(15) = "v=zeros(" + n{1} + ",'double');";
-                       lines(16) = "";
-                       lines(17) = "";
-                       lines(18) = "";
-                   end
-                 end
-                 writelines(lines, destFile);
-                   
-            else
-                error('This element is not yet implemented in AceGen');  
-            end
-
-       case {"Matlab", "Matlab_automatic"}   
-                                            
-             if Body.SolutionBase == "Position"
-                disp("For chosen finite difference and solution-based scheme, deformations are only finite")
-                Body.DeformationType = "Finite"; 
-             end
-           
-         case "Casadi"
-            import casadi.*
-            disp("For chosen finite difference scheme, deformations are ony finite and position-based")    
-            Body.DeformationType = "Finite";
-            Body.SolutionBase = "Position";
-            pathCasadi= path + 'Casadi';
-            files = dir(fullfile(pathCasadi, '**', function_name + '.casadi') );
-            if ~isempty(files) % Check 
-                srcFile = fullfile(files(1).folder, files(1).name);
-                destFile = fullfile(bodyFolder, 'Casadi.casadi');
-                copyfile(srcFile, destFile, 'f'); 
-                Body.CasadiForce = Function.load(char(destFile));
-
-            else
-                error('This element is not yet implemented with Casadi');  
-            end
-
-             
-       otherwise
-            error('****** Choose correct Finite Diference scheme ******\n')
-     end    
-
-     rmpath(genpath(fullfile(pwd, 'TensorDerivations')));
-
-     addpath(bodyFolder);    
-     Body.BodyFolder = bodyFolder;
 
      %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
      Body.SurfacefunctionName = "Build" + Body.ElementType + "Surface";     

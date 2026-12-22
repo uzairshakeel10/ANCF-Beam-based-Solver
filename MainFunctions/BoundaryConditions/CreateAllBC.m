@@ -7,6 +7,7 @@ function Body = CreateAllBC(Body, Force, Displacement, Boundary) % Creates bound
     
     % Boundary Condition
     %bc = true(1, TotalDofs); % Define vector of linear constraints  
+    bc = true(1, TotalDofs);
     Applied_bc = zeros(1, TotalDofs);
           
     % Boundary position check
@@ -77,8 +78,8 @@ function Body = CreateAllBC(Body, Force, Displacement, Boundary) % Creates bound
     %bcInd = [FixedInd DisplInd SlopeInd];
 
 
-    if bcInd~=0
-        bc(bcInd)=0;% number of degrees of freedom of system after linear constraints  
+    if ~isempty(bcInd)
+        bc(bcInd)=0;% number of degrees of freedom of system after linear constraints
     end
     Body.bc = bc;
     Body.ndof = sum(bc);      % Number of unconstrained DOFs  

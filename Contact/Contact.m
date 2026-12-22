@@ -1,15 +1,26 @@
 function [Kc,Fc,Gap] = Contact(Body1,Body2,ContactTypeName,ContactVariable,ContactFiniteDiference,CalculateStiffness)
-    
-    if nargin < 6 % some methods don't need to calculate stiffness matrix
+% ContactVariable: penalty value, or a struct with .Penalty and (Casadi
+% only) .Smoothing - see ContactForceCasadi.
+
+    if nargin < 6 || isempty(CalculateStiffness) % some methods don't need to calculate stiffness matrix
         CalculateStiffness = true;
+    end
+
+    if ContactFiniteDiference ~= "Casadi"
+        if isstruct(ContactVariable)
+            % if isfield(ContactVariable,'Smoothing') && ContactVariable.Smoothing > 0
+            %     error('The smoothed penalty is only implemented for ContactFiniteDiference = "Casadi".');
+            % end
+            ContactVariable = ContactVariable.Penalty;
+        end
     end
     
     Fc = zeros(Body1.TotalDofs + Body2.TotalDofs,1);
     Kc = zeros(length(Fc));
-    Gap.total = NaN;
-    Gap.maximum= 0;
-    Gap.area = NaN;     
-    Gap.points = [];
+    Gap.Total = NaN;
+    Gap.Maximum= 0;
+    Gap.Area = NaN;     
+    Gap.Points = [];
 
     if ContactTypeName ~= "None" 
         %% TODO: add boxing to identify the necessity of the contact, for now we always consider its existence
@@ -35,6 +46,9 @@ function [Kc,Fc,Gap] = Contact(Body1,Body2,ContactTypeName,ContactVariable,Conta
 
             case "Matlab_automatic"
                 [Kc,Fc,Gap] = ContactForceMatlabAuto(Body1,Body2,ContactType,ContactVariable,CalculateStiffness);
+
+            case "Casadi"
+                [Kc,Fc,Gap] = ContactForceCasadi(Body1,Body2,ContactType,ContactVariable,CalculateStiffness);
 
             otherwise
                 disp("Unknown finite difference scheme for the contact, switched to Matlab_automatic")

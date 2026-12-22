@@ -29,15 +29,17 @@ ElementNumber2 = 4;
 Body2 = CreateFEM(Body2,ElementNumber2,Surfaces);
 
 % ########## Calculation adjustments ######################################
+
+ContactFiniteDiference = "Matlab_automatic";  % contact derivatives: "Matlab", "Matlab_automatic", "Casadi" (also selects AddTensors_Casadi)
 Body1.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, Matlab_automatic, AceGen
 Body1.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body1.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body1 = AddTensors(Body1);
+Body1 = AddTensors(Body1,ContactFiniteDiference);
 
 Body2.FiniteDiference= "AceGen"; % Calculation of FD: Matlab, Matlab_automatic, AceGen
 Body2.SolutionBase = "Position"; % Solution-based calculation: Position, Displacement
 Body2.DeformationType = "Finite"; % Deformation type: Finite, Small
-Body2 = AddTensors(Body2);
+Body2 = AddTensors(Body2,ContactFiniteDiference);
 
 % ########## Boundary Conditions ##########################################
 % Body1 
@@ -58,9 +60,11 @@ Boundary2.Position = [];
 Boundary2.Type = "full"; % there are several types: full, reduced, positions, none
 
 % ########## Contact characteristics ######################################
-ContactFiniteDiference = "Matlab_automatic";  % Options: "Matlab", "Matlab_automatic"
-ContactType = "Nitsche"; % Options: "None", "Penalty", "Nitsche" 
-ContactVariable = 1e8;
+% ContactFiniteDiference is set above (Calculation adjustments); "Casadi"
+% supports only "Penalty" (no Nitsche_Casadi)
+ContactType = "Penalty"; % Options: "None", "Penalty", "Nitsche"
+ContactVariable.Penalty = 1e8;      % penalty parameter (runtime input, no CasADi rebuild)
+ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = original hard penalty
 
 Body1.ContactRole = "slave"; % Options: "master", "slave"
 Body2.ContactRole = "master";
@@ -107,8 +111,8 @@ for i=1:steps
         for ii=1:imax
             tic;
 
-            [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
-            %[u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+            % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+            [u_bc,deltaf,Gap] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
                 
             % Separation
             Body1.u(Body1.bc) = Body1.u(Body1.bc) + lambda * u_bc(1:Body1.ndof);
