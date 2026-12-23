@@ -161,6 +161,7 @@
     Boundary3.Type = "reduced"; % there are several types: full, reduced, positions, none
     
     % ########## Contact characteristics ######################################
+    clear ContactVariable                   % no multipliers from a previous run
     ContactType = "Penalty"; % Options: "None", "Penalty", "Lagrange", "PerturbedLagrange", "AugmentedLagrange" (settings: LagrangeSettings.m)
     ContactVariable.Penalty = 1e1;          % penalty parameter (runtime input, no rebuild)
     ContactVariable.Smoothing = 1e-5;       % [m] width of the smoothed penalty ramp; 0 = original hard penalty
