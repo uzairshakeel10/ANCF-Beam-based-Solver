@@ -1,12 +1,6 @@
 function [W, dmin] = ArgMinOneHot_Casadi(D)
-% Symbolic (CasADi SX) row-wise argmin.
-%   D    : nQ x nC matrix of (squared) distances
-%   W    : nQ x nC one-hot matrix (1 at the first minimum of each row, 0 elsewhere)
-%   dmin : nQ x 1 minimum value of each row
-%
-% Replaces knnsearch(...,'K',1) for symbolic data. Ties are resolved to the
-% first column, like knnsearch / min. W is piecewise constant, so it does
-% not contribute to derivatives.
+
+    % Symbolic knnsearch(...,'K',1): W has 1 at the first minimum of each row and 0 elsewhere
 
     import casadi.*
 
@@ -26,4 +20,3 @@ function [W, dmin] = ArgMinOneHot_Casadi(D)
         cols{j} = w;
     end
     W = horzcat(cols{:});
-end

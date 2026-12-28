@@ -1,9 +1,4 @@
 function [Fc, Gap] = ContactForce_Casadi(Body1,Body2,Settings, ContactType)
-% CasADi version of ContactForce. Body1.q, Body2.q (and .u) are SX.
-% Settings: see ContactSlaveMaster_Casadi (Penalty, Smoothing, Smooth).
-% Gap fields are SX: Total, Maximum, Points (n x 4), Active (n x 1).
-% Settings.Mapped = true: per-point function mapped over the points
-% (ContactSlaveMaster_CasadiMapped, q/u are MX), otherwise one SX graph.
 
     if isfield(Settings,'Mapped') && Settings.Mapped
         SlaveMaster = @ContactSlaveMaster_CasadiMapped;
@@ -40,4 +35,3 @@ function [Fc, Gap] = ContactForce_Casadi(Body1,Body2,Settings, ContactType)
     end
 
     Fc = [Fc1; Fc2];
-end

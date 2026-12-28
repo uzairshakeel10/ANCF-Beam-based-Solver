@@ -71,9 +71,7 @@ function [K_loc,Fe,Psi] = BeamANCF(Body,k,CalculateStiffness,FiniteDiference)
                 
            case "Casadi"
                
-                % the stored element functions (TensorDerivations/Beam/Casadi)
-                % return (K, F); newer ones may also return the energy Psi
-                withPsi = Body.CasadiForce.n_out >= 3;
+                withPsi = Body.CasadiForce.n_out >= 3; % some functions return the energy as well
                 for ii=1:Nint    % integration all over the element's volume
                     w = Gint(ii,4);
                     if withPsi

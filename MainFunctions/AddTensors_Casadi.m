@@ -21,9 +21,7 @@ function Body = AddTensors_Casadi(Body)
     % Create folder for the specific body
     bodyFolder = fullfile(TempRoot, Body.Name);
 
-    % Rebuild the body folder every time: an existing folder may hold the
-    % functions of another element / material / scheme from an earlier run
-    % with the same body name (it would be used silently otherwise)
+    % Old folder can hold functions of another element or material
     if isfolder(bodyFolder)
         if any(strcmp(strsplit(matlabpath, pathsep), bodyFolder))
             rmpath(bodyFolder);
@@ -142,8 +140,7 @@ function Body = AddTensors_Casadi(Body)
     H = Body.Length.Y;
     
     %% 0. Symbols of the body DOFs
-    % Used to build symbolic functions (e.g. ContactForceCasadi).
-    % Body.q / Body.u hold the numeric state.
+    % Body.q and Body.u stay numeric
     Body.uSym = SX.sym(char("u_" + Body.Name), Body.TotalDofs, 1);
     Body.qSym = SX.sym(char("q_" + Body.Name), Body.TotalDofs, 1);
 
@@ -196,9 +193,6 @@ function Body = AddTensors_Casadi(Body)
     
     %% 4. Deformation gradient
     
-    % Keep the original formulation, but ensure that
-    % DeformationGradient is CasADi-compatible.
-    
     nabla_handle = @(var,x,y,z) ...
         [Shape_xi_(L,H,W,x,y,z)*var, ...
          Shape_eta_(L,H,W,x,y,z)*var, ...
@@ -212,8 +206,7 @@ function Body = AddTensors_Casadi(Body)
     
     %% 5. Derivative of deformation gradient
     
-    % CasADi stores matrices, not MATLAB page-wise tensors.
-    % Each column contains vec(dF/dq_i).
+    % Each column contains vec(dF/dq_i)
     
     dF_dq = jacobian(reshape(F,9,1),q);
     

@@ -1,6 +1,4 @@
 function D = SquaredDistances_Casadi(Q, C)
-% Pairwise squared distances between rows of Q (nQ x 3) and rows of C (nC x 3).
-% Works for SX and numeric inputs. D is nQ x nC.
 
     nQ = size(Q,1);
     nC = size(C,1);
@@ -10,4 +8,3 @@ function D = SquaredDistances_Casadi(Q, C)
         diffk = repmat(Q(:,k),1,nC) - repmat(C(:,k).',nQ,1);
         D = D + diffk.^2;
     end
-end

@@ -1,12 +1,6 @@
 function [Outcome,Inside] = FindProjection_Casadi(BodyToProject, Body)
-% CasADi version of FindProjection.
-% BodyToProject.q and Body.q are CasADi SX vectors.
-%
-% Because the set of contacting points depends on q, it can not be used to
-% size the output. Instead ALL surface points of BodyToProject are processed
-% and Outcome is a struct of arrays (one row per point) with an additional
-% field 'Active' (0/1 SX): point selected by SelectingProjectedPoints AND
-% penetrating (Inside). Everything downstream must be gated by Active.
+
+    % All surface points are processed, contacting ones are marked in Outcome.Active
 
     tol = 2*sqrt(eps);
     nIterIso = 10;   % Newton iterations for the iso-coordinates
@@ -17,7 +11,7 @@ function [Outcome,Inside] = FindProjection_Casadi(BodyToProject, Body)
 
     Active = pointSelected .* Inside;
 
-    % ----- iso-coordinates of the projected points on the target body -----
+    % Iso-coordinates of the projected points
     q = Body.q;
     xloc = Body.xloc;
     nElem = size(ElemWeights,2);
@@ -63,4 +57,3 @@ function [Outcome,Inside] = FindProjection_Casadi(BodyToProject, Body)
     Outcome.Active               = Active;               % nPts x 1   SX (0/1)
     Outcome.Selected             = pointSelected;        % nPts x 1   SX (0/1) near the target
     Outcome.PlaneGap             = PlaneGap;             % nPts x 1   SX signed distance to the face plane
-end

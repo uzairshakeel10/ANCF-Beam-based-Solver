@@ -1,12 +1,10 @@
 function [Kc,Fc,Gap] = Contact(Body1,Body2,ContactTypeName,ContactVariable,ContactFiniteDiference,CalculateStiffness)
-% ContactVariable: penalty value, or a struct with .Penalty and (Casadi
-% only) .Smoothing - see ContactForceCasadi.
 
     if nargin < 6 || isempty(CalculateStiffness) % some methods don't need to calculate stiffness matrix
         CalculateStiffness = true;
     end
 
-    if ContactFiniteDiference ~= "Casadi"
+    if ContactFiniteDiference ~= "Casadi" % smoothing exists only in CasADi
         if isstruct(ContactVariable)
             % if isfield(ContactVariable,'Smoothing') && ContactVariable.Smoothing > 0
             %     error('The smoothed penalty is only implemented for ContactFiniteDiference = "Casadi".');

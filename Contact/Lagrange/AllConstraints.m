@@ -1,44 +1,66 @@
 function [g,G,Active,Gap,Faces] = AllConstraints(Bodies,Settings,Lambda)
-% ContactConstraints of all contact pairs, G refers to the DOFs of all bodies
 
     Pairs = ContactPairs(Bodies);
-    Dofs = cellfun(@(Body) Body.TotalDofs, Bodies);
-    offset = [0 cumsum(Dofs(:)')];
+    PairNumber = size(Pairs,1);
+    
+    % Position of the bodies' DOFs in the global system
+    BodyNumber = numel(Bodies);
+    offset = zeros(1,BodyNumber + 1);
+    for ii = 1:BodyNumber
+        offset(ii+1) = offset(ii) + Bodies{ii}.TotalDofs;
+    end    
+    TotalDofs = offset(end);
 
-    g = []; G = []; Active = false(0,1); Faces = [];
-    Gap = struct('Total',0,'Maximum',0,'Area',NaN,'Points',zeros(0,4),'PairMaximum',zeros(1,size(Pairs,1)));
-    first = 0;
+    g = []; 
+    G = []; 
+    Active = false(0,1); 
+    Faces = [];
 
-    for k = 1:size(Pairs,1)
-        Slave = Bodies{Pairs(k,1)};
-        Master = Bodies{Pairs(k,2)};
-        ids = first + (1:size(Slave.IsoData,1));
-        first = ids(end);
+    Gap.Total = 0;
+    Gap.Maximum = 0;
+    Gap.Area = NaN;
+    Gap.Points = zeros(0,4);
+    Gap.PairMaximum = zeros(1,PairNumber);
 
+    counter = 0;
+    for ii = 1:PairNumber % loop over all contact pairs
+        Slave = Bodies{Pairs(ii,1)};
+        Master = Bodies{Pairs(ii,2)};
+
+        nPoints = size(Slave.IsoData,1);
+        ids = counter + (1:nPoints); % points of the current pair
+        counter = counter + nPoints;
+
+        % Points of the equality constraint
+        Tied = [];
         if Settings.Equality && isfield(Settings,'Tied') && ~isempty(Settings.Tied)
             Tied = Settings.Tied(ids);
-        else
-            Tied = [];
         end
 
+        % Gap, which is counted as zero
         Offset = [];
         if isfield(Settings,'Offset') && ~isempty(Settings.Offset)
             Offset = Settings.Offset(ids);
         end
 
-        [gk,Gk,ActiveK,GapK,FacesK] = ContactConstraints(Slave,Master,Lambda(ids),Settings.Faces(ids),Tied,Offset);
+        [g_loc,G_loc,Active_loc,Gap_loc,Faces_loc] = ContactConstraints(Slave,Master,Lambda(ids),Settings.Faces(ids),Tied,Offset);
 
-        cols = [offset(Pairs(k,1)) + (1:Slave.TotalDofs), offset(Pairs(k,2)) + (1:Master.TotalDofs)];
-        Gall = zeros(size(Gk,1),offset(end));
-        Gall(:,cols) = Gk;
+        DOFs_slave = offset(Pairs(ii,1)) + (1:Slave.TotalDofs);
+        DOFs_master = offset(Pairs(ii,2)) + (1:Master.TotalDofs);
 
-        g = [g; gk];
-        G = [G; Gall];
-        Active = [Active; ActiveK];
-        Faces = [Faces; FacesK];
-        Gap.Total = Gap.Total + GapK.Total;
-        Gap.Maximum = max(Gap.Maximum,GapK.Maximum);
-        Gap.PairMaximum(k) = GapK.Maximum;
-        Gap.Points = [Gap.Points; GapK.Points];
+        % Assemblance
+        G_extend = zeros(size(G_loc,1),TotalDofs);
+        G_extend(:,[DOFs_slave DOFs_master]) = G_loc;
+
+        g = [g; g_loc];
+        G = [G; G_extend];
+        Active = [Active; Active_loc];
+        Faces = [Faces; Faces_loc];
+
+        Gap.Total = Gap.Total + Gap_loc.Total;
+        Gap.PairMaximum(ii) = Gap_loc.Maximum;
+        if Gap_loc.Maximum > Gap.Maximum
+            Gap.Maximum = Gap_loc.Maximum;
+        end    
+        Gap.Points = [Gap.Points; Gap_loc.Points];
     end
-end

@@ -206,47 +206,47 @@
         outer = 0;
         ContactConverged = false;
         while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
-        outer = outer + 1;
+            outer = outer + 1;
 
-        for lambda = lambdaList
-            if lambda < 1
-                fprintf("!!! Starting backtrack for lambda = %f !!!! \n",lambda)
-            end
+            for lambda = lambdaList
+                if lambda < 1
+                    fprintf("!!! Starting backtrack for lambda = %f !!!! \n",lambda)
+                end
     
-            for ii=1:imax
-                tic;
-                [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc,ContactVariable] = Newton_full_3Bodies(ii,Body1,Body2,Body3, ...
-                    ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
-                % [u_bc,deltaf,Gap] = Newton_Broyden_3Bodies(ii,Body1,Body2,Body3, ...
-                %     ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
+                for ii=1:imax
+                    tic;
+                    [u_bc,deltaf,Gap,GapMax,Reaction,ff_bc,ContactVariable] = Newton_full_3Bodies(ii,Body1,Body2,Body3, ...
+                        ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
+                    % [u_bc,deltaf,Gap] = Newton_Broyden_3Bodies(ii,Body1,Body2,Body3, ...
+                    %     ContactType,ContactVariable,ContactFiniteDiference,Fext,AppliedDisp,bcInd);
     
-            %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-            % Separation
-                Body1.u = Body1.u + lambda*u_bc(1:Body1.TotalDofs);
-                Body2.u = Body2.u + lambda*u_bc(Body1.TotalDofs + 1:Body1.TotalDofs + Body2.TotalDofs);
-                Body3.u = Body3.u + lambda*u_bc(Body1.TotalDofs + Body2.TotalDofs + 1:end);
+                %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+                % Separation
+                    Body1.u = Body1.u + lambda*u_bc(1:Body1.TotalDofs);
+                    Body2.u = Body2.u + lambda*u_bc(Body1.TotalDofs + 1:Body1.TotalDofs + Body2.TotalDofs);
+                    Body3.u = Body3.u + lambda*u_bc(Body1.TotalDofs + Body2.TotalDofs + 1:end);
             
-                Body1.q = Body1.q + lambda*u_bc(1:Body1.TotalDofs);
-                Body2.q = Body2.q + lambda*u_bc(Body1.TotalDofs + 1:Body1.TotalDofs + Body2.TotalDofs);
-                Body3.q = Body3.q + lambda*u_bc(Body1.TotalDofs + Body2.TotalDofs + 1:end);
-                AppliedDisp(:) = 0; % Apply this load-step displacement increment only once
+                    Body1.q = Body1.q + lambda*u_bc(1:Body1.TotalDofs);
+                    Body2.q = Body2.q + lambda*u_bc(Body1.TotalDofs + 1:Body1.TotalDofs + Body2.TotalDofs);
+                    Body3.q = Body3.q + lambda*u_bc(Body1.TotalDofs + Body2.TotalDofs + 1:end);
+                    AppliedDisp(:) = 0; % Apply this load-step displacement increment only once
     
-                titer=toc;
-                titertot=titertot+titer;
-                converged = ~isnan(sum(deltaf));
-                status=printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap);
-                [Body1,Body2,Body3] = BestStepThreeBodies(backtrack,lambda,Gap, ...
-                Body1,Body2,Body3,deltaf,ii,imax,converged);
-                if status || ~converged
+                    titer=toc;
+                    titertot=titertot+titer;
+                    converged = ~isnan(sum(deltaf));
+                    status=printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap);
+                    [Body1,Body2,Body3] = BestStepThreeBodies(backtrack,lambda,Gap, ...
+                    Body1,Body2,Body3,deltaf,ii,imax,converged);
+                    if status || ~converged
+                        break;
+                    end
+                end
+                if status
                     break;
                 end
             end
-            if status
-                break;
-            end
-        end
 
-        [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2,Body3},ContactType,ContactVariable);
+            [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2,Body3},ContactType,ContactVariable);
         end
        if ~converged
            error('nan detected')

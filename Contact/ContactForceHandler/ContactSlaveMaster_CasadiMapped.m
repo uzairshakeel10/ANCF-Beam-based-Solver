@@ -1,20 +1,6 @@
 function [Fcont, Ftarg, Gap] = ContactSlaveMaster_CasadiMapped(ContactBody,TargetBody,Settings,ContactType)
-% Memory-lean version of ContactSlaveMaster_Casadi (same contact law and
-% outputs). Instead of one SX graph holding every surface point, the chain
-% is split into
-%   Stage 1 (SX Function, all points at once, cheap):
-%       surface points of the contact body, their normals and the
-%       "near the target" flags (SelectingProjectedPoints_Casadi)
-%   Point   (SX Function for ONE point, mapped over all points):
-%       nearest target face, projection, iso-coordinates on the target
-%       element, contact law, target-force assembly
-% and they are combined in an MX graph. The expression size therefore no
-% longer grows with the number of surface points, which avoids the
-% std::bad_alloc of the single-graph build on larger meshes.
-%
-% ContactBody.q, TargetBody.q : MX column vectors (symbols of the caller)
-% Settings : .Penalty, .Smoothing (MX scalars), .Smooth (logical)
-% Gap fields (MX): Total, Maximum, Points (nPts x 4), Active (nPts x 1)
+
+    % Same as ContactSlaveMaster_Casadi, but the function of one point is mapped over all points (needs less memory)
 
     import casadi.*
 
@@ -24,7 +10,7 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_CasadiMapped(ContactBody,Targe
     n2 = TargetBody.TotalDofs;
     nPts = size(ContactBody.IsoData,1);
 
-    % ---------------- Stage 1: contact-body points and normals --------------
+    % Points and normals of the contact body
     q1s = SX.sym('q1',n1,1);
     q2s = SX.sym('q2',n2,1);
     CB = ContactBody;  CB.q = q1s;
@@ -32,7 +18,7 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_CasadiMapped(ContactBody,Targe
     [P,isoData,sel,nrm] = SelectingProjectedPoints_Casadi(CB, TB, tol);
     Stage1 = Function('ContactStage1', {q1s,q2s}, {P.', nrm.', sel.'});
 
-    % ---------------- Point function (one slave point) ----------------------
+    % Function of one point
     p   = SX.sym('p',3,1);
     nc  = SX.sym('nc',3,1);
     sl  = SX.sym('sel');
@@ -101,12 +87,11 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_CasadiMapped(ContactBody,Targe
         PointMap = PointFun.map(nPts, 'serial');
     end
 
-    % ---------------- MX graph ----------------------------------------------
+    % Evaluation for all points
     [Pm, Nm, Sm] = Stage1(ContactBody.q, TargetBody.q);
     [FcL, FtL, CG, ACT, PP] = PointMap(Pm, Nm, Sm, TargetBody.q, Settings.Penalty, Settings.Smoothing);
 
-    % contact body: point element and iso-coordinates are constants, so the
-    % assembly is a constant sparse matrix  Fcont = A * vec(FcL)
+    % Assemblance, the matrix is constant for the contact body
     nde = size(ContactBody.xloc,2);
     rows = zeros(3*nde*nPts,1); cols = rows; vals = rows; k = 0;
     for i = 1:nPts
@@ -127,4 +112,3 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_CasadiMapped(ContactBody,Targe
     Gap.Area    = NaN;
     Gap.Points  = [PP.' .* repmat(ACT.',1,3), CG.'];
     Gap.Active  = ACT.';
-end

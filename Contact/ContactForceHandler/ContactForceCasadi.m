@@ -1,39 +1,7 @@
 function [Kc,Fc,Gap,ContactFun] = ContactForceCasadi(Body1,Body2,ContactType,ContactVariable,CalculateStiffness)
-% Contact force and stiffness built as a CasADi Function.
-%
-% Body1.q, Body2.q, Body1.u and Body2.u are replaced by CasADi SX variables
-% (Body.qSym / Body.uSym when available), the whole contact chain
-% (selection, projection, iso-coordinates, contact law, assembly) is
-% evaluated symbolically with the *_Casadi functions, and
-%
-%   ContactFun : (q1,u1,q2,u2,penalty,smoothing)
-%                -> (Kc, Fc, GapTotal, GapMaximum, GapPoints, GapActive)
-%
-% with Kc = jacobian(Fc,[q1;q2]). The Function is built once per body pair /
-% contact roles / contact law and cached (clear ContactForceCasadi to rebuild
-% it, e.g. after changing the mesh). The penalty and smoothing values are
-% Function inputs, so changing them does not trigger a rebuild.
-%
-% ContactVariable:
-%   numeric  : penalty parameter (original hard penalty law)
-%   struct   : .Penalty   penalty parameter
-%              .Smoothing width of the smoothed penalty ramp (default 0 =
-%                         original hard law). Smoothing > 0 uses the smoothed
-%                         law (separate cached Function); the value itself is
-%                         a runtime input.
-%              .Mapped    true (default): one CasADi function per surface
-%                         point, mapped over all points inside an MX graph;
-%                         memory no longer grows with the number of points.
-%                         false: one SX graph holding every point (runs
-%                         out of memory on larger meshes).
-%
-% Evaluation at the current Body1.q, Body1.u, Body2.q, Body2.u:
-%   - numeric q/u  -> Kc, Fc numeric; Gap struct with numeric fields
-%   - SX/MX  q/u   -> Kc, Fc symbolic; Gap struct with symbolic fields
-%
-% Gap fields: Total, Maximum, Area (NaN), Points, Active.
-%   numeric : Points = [PointProjected |gap|] of the penetrating points only
-%   symbolic: Points is n x 4 for all candidate points, Active flags them
+
+    % Contact force and stiffness via CasADi, the function is built once per contact pair and reused (clear ContactForceCasadi to rebuild)
+    % ContactVariable: penalty or structure with .Penalty, .Smoothing (0 = hard penalty), .Mapped (true needs less memory)
 
     import casadi.*
 
@@ -73,10 +41,7 @@ function [Kc,Fc,Gap,ContactFun] = ContactForceCasadi(Body1,Body2,ContactType,Con
             string(ifelse(Mapped,'mapped','single graph')));
         tBuild = tic;
 
-        % Build on the bodies' own SX symbols (Body.qSym / Body.uSym from the
-        % mesh) when available, so symbolic results are expressed in them.
-        % Mapped build: MX symbols (the per-point SX functions are called
-        % inside an MX graph).
+        % bodies' own symbols are used, when they are available
         syms = {BodySym(Body1,'q'), BodySym(Body1,'u'), BodySym(Body2,'q'), BodySym(Body2,'u')};
         if Mapped
             q1 = MX.sym('q1',n1,1);
@@ -123,7 +88,7 @@ function [Kc,Fc,Gap,ContactFun] = ContactForceCasadi(Body1,Body2,ContactType,Con
         fprintf('... done in %.2f s\n', toc(tBuild));
     end
 
-    % ---------------- evaluation ----------------
+    % Evaluation
     inputs = {Body1.q(:), Body1.u(:), Body2.q(:), Body2.u(:), Penalty, Smoothing};
     symbolic = any(cellfun(@IsCasadiSym, inputs(1:4)));
 
@@ -145,9 +110,10 @@ function [Kc,Fc,Gap,ContactFun] = ContactForceCasadi(Body1,Body2,ContactType,Con
         Gap.Points  = GapPoints(GapActive,:);
         Gap.Active  = GapActive;
     end
-end
+
 
 function [Penalty, Smoothing, Mapped] = ContactParameters(ContactVariable)
+
     Mapped = true;
     if isstruct(ContactVariable)
         Penalty = ContactVariable.Penalty;
@@ -162,26 +128,30 @@ function [Penalty, Smoothing, Mapped] = ContactParameters(ContactVariable)
         Penalty = ContactVariable;
         Smoothing = 0;
     end
-end
+
 
 function out = ifelse(c, a, b)
+
     if c, out = a; else, out = b; end
-end
+
 
 function tf = IsCasadiSym(x)
+
     tf = isa(x,'casadi.SX') || isa(x,'casadi.MX');
-end
+
 
 function s = BodySym(Body, name)
-% Body.qSym / Body.uSym if present, otherwise Body.q / Body.u
+
+    % symbolic variables of the body, if they exist
+
     if isfield(Body, [name 'Sym'])
         s = Body.([name 'Sym']);
     else
         s = Body.(name);
     end
     s = s(:);
-end
+
 
 function tf = IsPureSX(x)
+
     tf = isa(x,'casadi.SX') && x.is_symbolic();
-end

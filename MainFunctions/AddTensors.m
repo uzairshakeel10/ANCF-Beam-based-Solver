@@ -1,10 +1,6 @@
 function Body = AddTensors(Body, ContactFiniteDiference)
-% ContactFiniteDiference (optional): contact scheme of the problem. For
-% "Casadi" the CasADi version AddTensors_Casadi is used (symbolic Body.qSym,
-% CasADi Shape/SurfacePointsFunction needed by ContactForceCasadi);
-% otherwise (or if omitted) the standard tensors below are built.
 
-    if nargin >= 2 && string(ContactFiniteDiference) == "Casadi"
+    if nargin >= 2 && string(ContactFiniteDiference) == "Casadi" % contact needs symbolic functions
         Body = AddTensors_Casadi(Body);
         return
     end
@@ -30,9 +26,7 @@ function Body = AddTensors(Body, ContactFiniteDiference)
     % Create folder for the specific body
     bodyFolder = fullfile(TempRoot, Body.Name);
 
-    % Rebuild the body folder every time: an existing folder may hold the
-    % functions of another element / material / scheme from an earlier run
-    % with the same body name (it would be used silently otherwise)
+    % Old folder can hold functions of another element or material
     if isfolder(bodyFolder)
         if any(strcmp(strsplit(matlabpath, pathsep), bodyFolder))
             rmpath(bodyFolder);

@@ -1,19 +1,4 @@
 function [distances,project_pts,Wface,projected_normals,ElemWeights,inside,d_plane] = ProjectPoints_Casadi(Body,Points)
-% CasADi version of ProjectPoints + Point2QuadMesh_opt / fastPoint2TriMesh_opt.
-%   Body.q : SX
-%   Points : nQ x 3 SX
-% Outputs (all SX):
-%   distances         nQ x 1 signed distance (negative = penetration)
-%   project_pts       nQ x 3 projected points
-%   Wface             nQ x nF one-hot of the projected (nearest) face
-%   projected_normals nQ x 3 outward normal of the projected face
-%   ElemWeights       nQ x nElem one-hot of the element owning the projected face
-%   inside            nQ x 1 (0/1) penetration flag (= ~outside)
-%   d_plane           nQ x 1 signed distance to the plane of the projected
-%                     face (= distances when the projection is inside the
-%                     face; continuous in q for a given face, unlike the
-%                     edge distance whose sign jumps when the point crosses
-%                     the face plane beside the face)
 
     faces = Body.BodyFaces;
     faceElem = Body.BodyFacesElements;
@@ -60,9 +45,7 @@ function [distances,project_pts,Wface,projected_normals,ElemWeights,inside,d_pla
     sgn = sign(d_plane);
     outside = sgn >= 0;
     inside = 1 - outside;
-    % Projection inside the face: the distance is the plane distance itself
-    % (avoids the infinite derivative of sqrt at 0 for touching points).
-    % Edge projection: Euclidean distance, sqrt guarded at 0.
+    % inside the face it is the distance to the plane, otherwise to the edge (eps, because of sqrt derivative at 0)
     distEdge  = sqrt(fmax(sum2((Points - proj).^2), eps^2)) .* sgn;
     distances = if_else(insideFace, d_plane, distEdge);
 
@@ -72,9 +55,10 @@ function [distances,project_pts,Wface,projected_normals,ElemWeights,inside,d_pla
     nElem = max(faceElem);
     FaceElemOneHot = full(sparse(1:nF, faceElem, 1, nF, nElem));
     ElemWeights = Wface * FaceElemOneHot;
-end
+
 
 function inside = PointInTriangle(proj,A,B,C)
+
     e1 = B - A;
     e2 = C - A;
     v2 = proj - A;
@@ -93,9 +77,10 @@ function inside = PointInTriangle(proj,A,B,C)
     v = (-dot12 .* dot1p + dot11 .* dot2p) .* invDen;
 
     inside = (1 - degenerate) .* (u >= 0) .* (v >= 0) .* (u + v <= 1);
-end
+
 
 function [Q, d2] = ProjToSeg(X, Y, P)
+
     V  = Y - X;
     VV = sum2(V.*V);
     t  = if_else(VV > 0, sum2((P - X).*V) ./ VV, 0);
@@ -103,4 +88,3 @@ function [Q, d2] = ProjToSeg(X, Y, P)
     Q  = X + repmat(t,1,3) .* V;
     delt = P - Q;
     d2 = sum2(delt.*delt);
-end

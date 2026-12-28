@@ -1,11 +1,6 @@
 function [PointsToProject,isoData,pointSelected,pointNormals,mask] = SelectingProjectedPoints_Casadi(BodyToProject, Body, tol)
-% CasADi version of SelectingProjectedPoints.
-% BodyToProject.q and Body.q are CasADi SX vectors.
-%
-% Differences to the numeric version: the point set can not be reduced
-% (its size would depend on q), so ALL surface points are returned and
-% pointSelected (0/1 SX, nPts x 1) flags the points that belong to at least
-% one selected face. Rows of isoData therefore always match PointsToProject.
+
+    % All surface points are returned, selected ones are marked in pointSelected
 
     import casadi.*
 
@@ -46,4 +41,3 @@ function [PointsToProject,isoData,pointSelected,pointNormals,mask] = SelectingPr
     % Normalize point normals
     normalLength = sqrt(sum2(pointNormals.^2));
     pointNormals = pointNormals ./ repmat(fmax(normalLength, eps),1,3);
-end

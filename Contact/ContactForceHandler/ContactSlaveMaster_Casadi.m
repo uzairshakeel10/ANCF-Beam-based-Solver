@@ -1,25 +1,6 @@
 function [Fcont, Ftarg, Gap] = ContactSlaveMaster_Casadi(ContactBody,TargetBody,Settings, ContactType)
-% CasADi version of ContactSlaveMaster.
-% ContactBody.q / TargetBody.q (and .u) are CasADi SX vectors.
-% ContactType is the CasADi contact law (e.g. @Penalty_Casadi).
-%
-% Settings (see ContactForceCasadi):
-%   .Penalty    scalar SX, penalty parameter
-%   .Smoothing  scalar SX, width of the smoothed penalty ramp (Smooth only)
-%   .Smooth     logical (build time)
-%                 false: original law, force = penalty*gap*n on penetrating
-%                        points (kink at gap = 0, hard on/off switch)
-%                 true : smoothed law on all points near the target:
-%                        gap = distance to the plane of the projected face,
-%                        gap -> -s*softplus(-gap/s), contact-side normal =
-%                        -target normal (action = -reaction)
-%
-% Every surface point is processed; its contribution is switched on/off with
-% if_else, so non-contacting points add exactly zero (also to the Jacobian).
-%
-% Gap fields:
-%   Total, Maximum, Points (nPts x 4), Active (nPts x 1): true penetration
-%   Area : NaN
+
+    % All surface points are processed, non-contacting points add exactly zero (if_else)
 
     import casadi.*
 
@@ -37,8 +18,7 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_Casadi(ContactBody,TargetBody,
     nElem = size(Outcome.ElementWeights,2);
     Active = Outcome.Active;
 
-    % points carrying force: penetrating points (hard law), or all points
-    % near the target (smoothed law, the ramp switches them on smoothly)
+    % hard penalty acts on penetrating points, smoothed one on all points near the target
     if Settings.Smooth
         ForceSet = Outcome.Selected;
     else
@@ -60,10 +40,7 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_Casadi(ContactBody,TargetBody,
         Data.ContactPointNormals = Outcome.ContactPointNormals(i,:);
 
         if Settings.Smooth
-            % smooth penalty ramp: -s*softplus(-gap/s) -> gap for gap << -s,
-            % -> 0 for gap >> s, C-infinity in between
-            % gap to the plane of the projected face: continuous for a
-            % fixed face (the edge distance changes sign discontinuously)
+            % smoothed gap: -s*log(1 + exp(-gap/s)), gap is taken to the plane of the face
             s = Settings.Smoothing; %1e-5
             x = -Outcome.PlaneGap(i) / s;
             Data.Gap = -s * (fmax(x,0) + log(1 + exp(-abs(x))));
@@ -103,4 +80,3 @@ function [Fcont, Ftarg, Gap] = ContactSlaveMaster_Casadi(ContactBody,TargetBody,
     Gap.Area       = NaN;
     Gap.Points     = [if_else(repmat(Active,1,3), Outcome.PointProjected, 0), CurrentGap];
     Gap.Active     = Active;
-end

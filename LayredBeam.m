@@ -60,8 +60,6 @@ Boundary2.Position = [];
 Boundary2.Type = "full"; % there are several types: full, reduced, positions, none
 
 % ########## Contact characteristics ######################################
-% ContactFiniteDiference is set above (Calculation adjustments); "Casadi"
-% supports only "Penalty" (no Nitsche_Casadi)
 ContactType = "Penalty"; % Options: "None", "Penalty", "Lagrange", "PerturbedLagrange", "AugmentedLagrange" (settings: LagrangeSettings.m)
 ContactVariable.Penalty = 1e8;      % penalty parameter (runtime input, no CasADi rebuild)
 ContactVariable.Smoothing = 0;   % [m] width of the smoothed penalty ramp (Casadi only); 0 = original hard penalty
@@ -105,46 +103,46 @@ for i=1:steps
     outer = 0;
     ContactConverged = false;
     while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
-    outer = outer + 1;
+        outer = outer + 1;
 
-    for lambda = lambdaList
+        for lambda = lambdaList
 
-        if lambda < 1
-            fprintf("!!! Starting  Backtrack for lambda = %f !!!! \n",lambda)            
-        end    
+            if lambda < 1
+                fprintf("!!! Starting  Backtrack for lambda = %f !!!! \n",lambda)            
+            end    
         
-        for ii=1:imax
-            tic;
+            for ii=1:imax
+                tic;
 
-            % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
-            [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+                % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+                [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
                 
-            % Separation
-            Body1.u(Body1.bc) = Body1.u(Body1.bc) + lambda * u_bc(1:Body1.ndof);
-            Body1.q(Body1.bc) = Body1.q(Body1.bc) + lambda * u_bc(1:Body1.ndof);
+                % Separation
+                Body1.u(Body1.bc) = Body1.u(Body1.bc) + lambda * u_bc(1:Body1.ndof);
+                Body1.q(Body1.bc) = Body1.q(Body1.bc) + lambda * u_bc(1:Body1.ndof);
     
-            Body2.u(Body2.bc) = Body2.u(Body2.bc) + lambda * u_bc(Body1.ndof + 1:end);        
-            Body2.q(Body2.bc) = Body2.q(Body2.bc) + lambda * u_bc(Body1.ndof + 1:end);
+                Body2.u(Body2.bc) = Body2.u(Body2.bc) + lambda * u_bc(Body1.ndof + 1:end);        
+                Body2.q(Body2.bc) = Body2.q(Body2.bc) + lambda * u_bc(Body1.ndof + 1:end);
     
-            titer=toc;
-            titertot=titertot+titer;
+                titer=toc;
+                titertot=titertot+titer;
             
-            if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.Total)
-                break;  
+                if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.Total)
+                    break;  
+                end
+
+                [Body1,Body2] = BestStepTwoBodies(backtrack,lambda,Gap,Body1,Body2,deltaf,ii,imax); 
+            
+        
             end
 
-            [Body1,Body2] = BestStepTwoBodies(backtrack,lambda,Gap,Body1,Body2,deltaf,ii,imax); 
-            
-        
+            if ii < imax % it is needed for exit from the secon loop
+                break;
+            end
+
         end
 
-        if ii < imax % it is needed for exit from the secon loop
-            break;
-        end
-
-    end
-
-    [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
+        [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
     end
     
     Body1 = SaveResults(Body1,i,"last"); % options: "all", "last", each by (number) 

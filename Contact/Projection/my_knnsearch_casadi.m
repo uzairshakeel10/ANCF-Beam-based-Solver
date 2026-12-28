@@ -1,4 +1,3 @@
-
 function [NodeInx, Distance, ClosestNodesFace] = my_knnsearch_casadi(Nodes, face_mean_projected)
 
     import casadi.*
@@ -49,5 +48,3 @@ function [NodeInx, Distance, ClosestNodesFace] = my_knnsearch_casadi(Nodes, face
     NodeInx = vertcat(idxCell{:});
     Distance = vertcat(distCell{:});
     ClosestNodesFace = vertcat(closestCell{:});
-
-end

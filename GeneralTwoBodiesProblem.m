@@ -102,31 +102,31 @@ for i=1:steps
     outer = 0;
     ContactConverged = false;
     while ~ContactConverged && outer < 100 % repeated only for "AugmentedLagrange"
-    outer = outer + 1;
+        outer = outer + 1;
 
-    for ii=1:imax
-        tic;
+        for ii=1:imax
+            tic;
         
-        [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
-        % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
+            [u_bc,deltaf,Gap,ContactVariable] = Newton_full_2Bodies(Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);
+            % [u_bc,deltaf,Gap] = Newton_Broyden_2Bodies(ii,Body1,Body2,ContactType,ContactVariable,ContactFiniteDiference,Fext);        
         
-        % Separation
-        Body1.u(Body1.bc) = Body1.u(Body1.bc) + u_bc(1:Body1.ndof);
-        Body1.q(Body1.bc) = Body1.q(Body1.bc) + u_bc(1:Body1.ndof);
+            % Separation
+            Body1.u(Body1.bc) = Body1.u(Body1.bc) + u_bc(1:Body1.ndof);
+            Body1.q(Body1.bc) = Body1.q(Body1.bc) + u_bc(1:Body1.ndof);
 
-        Body2.u(Body2.bc) = Body2.u(Body2.bc) + u_bc(Body1.ndof + 1:end);        
-        Body2.q(Body2.bc) = Body2.q(Body2.bc) + u_bc(Body1.ndof + 1:end);
+            Body2.u(Body2.bc) = Body2.u(Body2.bc) + u_bc(Body1.ndof + 1:end);        
+            Body2.q(Body2.bc) = Body2.q(Body2.bc) + u_bc(Body1.ndof + 1:end);
 
-        titer=toc;
-        titertot=titertot+titer;
+            titer=toc;
+            titertot=titertot+titer;
 
-        if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.Total)
-            break;  
-        end 
+            if printStatus(deltaf, u_bc, Re, i, ii, imax, steps, titertot, Gap.Total)
+                break;  
+            end 
 
-    end
+        end
 
-    [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
+        [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2},ContactType,ContactVariable);
     end
 
    Body1 = SaveResults(Body1,i,"last"); % options: "all", "last", each by (number) 
