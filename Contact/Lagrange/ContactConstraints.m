@@ -11,6 +11,9 @@ function [g,G,Active,Gap,Faces] = ContactConstraints(Slave,Master,Lambda,Faces,T
 %   Faces  : master face of every slave point (0 = none). A point keeps its
 %            face from the previous call until it is clearly beyond the edge,
 %            otherwise it can jump between two faces in every iteration.
+%            Tied points always keep their first face, also when they slide
+%            beyond its edge: the surface is faceted, on the next face the gap
+%            would jump and the solution would be lost.
 %   Offset : gap that counts as zero for every slave point (optional), it is
 %            subtracted from g
 % The contact force acting on the bodies is Fc = G' * Lambda(Active).
@@ -42,7 +45,7 @@ function [g,G,Active,Gap,Faces] = ContactConstraints(Slave,Master,Lambda,Faces,T
 
         held = find(Faces(PointIds) > 0);
         [projHeld,normalsHeld,beyond] = ProjectOnFace(Master,Points(held,:),Faces(PointIds(held)));
-        keep = beyond <= EdgeTolerance;
+        keep = Equality | beyond <= EdgeTolerance;
         faces(held(keep)) = Faces(PointIds(held(keep)));
         proj(held(keep),:) = projHeld(keep,:);
         normals(held(keep),:) = normalsHeld(keep,:);
