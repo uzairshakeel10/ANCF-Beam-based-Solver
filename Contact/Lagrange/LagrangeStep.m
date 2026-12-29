@@ -70,16 +70,9 @@ function [u,deltaf,Gap,Settings,ff] = LagrangeStep(Bodies,ContactType,ContactVar
     % Stiffness due to the turning of the contact normals
     Kg = GeometricStiffness(Bodies,Settings,Active,F); 
 
-    % Friction acts as external force as well
+    % Friction acts as external force as well, it is updated in UpdateMultipliers
     if Settings.FrictionType ~= "None"
-        if Settings.FrictionStart % beginning of the loading step: friction of the previous one
-            Fext = Fext + Settings.FrictionLoad;
-        else
-            [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active);
-            Fext = Fext + Ff;
-            Ke = Ke - Kf;
-            Settings.FrictionLoad = Ff;
-        end
+        Fext = Fext + Settings.FrictionLoad;
     end
 
     ff = Fe - Fext - G'*F; % contact forces as external force

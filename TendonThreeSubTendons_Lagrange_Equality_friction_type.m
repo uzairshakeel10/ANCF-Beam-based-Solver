@@ -102,14 +102,13 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     Body3 = AddTensors(Body3, ContactFiniteDiference);
     
     % ########## Boundary Conditions ##########################################
-    % Tendons are pulled with constant velocities along X, displacement = velocity * time
-    Time = 1;              % [s]
+    % Velocities of the tendons along X, used only for the friction, independent of the displacements below
     Velocity1.X = 0.003;   % [m/s]
     Velocity2.X = 0.002;
     Velocity3.X = 0.001;
 
     Force = 0; % Reaction forces are recovered from the constrained equilibrium residual
-    Displacement1.Maginutude.X = Velocity1.X*Time;
+    Displacement1.Maginutude.X = 0.003;   % [m]
     Displacement1.Maginutude.Y = 0;
     Displacement1.Maginutude.Z = 0;
     Displacement1.Position.X = Body1.Length.X;
@@ -129,7 +128,7 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     Boundary1.Type = "reduced"; % there are s1everal types: full, reduced, positions, none
     
     % Body2
-    Displacement2.Maginutude.X = Velocity2.X*Time;
+    Displacement2.Maginutude.X = 0.002;
     Displacement2.Maginutude.Y = 0;
     Displacement2.Maginutude.Z = 0;
     Displacement2.Position.X = Body2.Length.X;
@@ -149,7 +148,7 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     Boundary2.Type = "reduced"; % there are several types: full, reduced, positions, none
     
     % Body3
-    Displacement3.Maginutude.X = Velocity3.X*Time;
+    Displacement3.Maginutude.X = 0.001;
     Displacement3.Maginutude.Y = 0;
     Displacement3.Maginutude.Z = 0;
     Displacement3.Position.X = Body3.Length.X;
@@ -175,6 +174,7 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     ContactVariable.RankTolerance = 1e-6;   % smaller = gap enforced in more detail, but the tendons lock
     FrictionType = "Coulomb";               % Options: "None", "Coulomb"
     ContactVariable.FrictionType = FrictionType;
+    ContactVariable.Velocity = [Velocity1.X Velocity2.X Velocity3.X]; % only the difference between two tendons counts
     ContactVariable.FrictionCoefficient = 0.1;   % arbitrary value
     ContactVariable.FrictionVelocity = 1e-5;     % [m/s] below this sliding velocity the friction fades out (smoothing)
     ContactVariable.InitialGap = "close";   % "keep" = the initial overlap of the facets (up to 0.05 mm) counts as zero gap
@@ -200,7 +200,6 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     Body3bcIndGlobal = Body3.bcInd + Body1.TotalDofs + Body2.TotalDofs;
     bcInd = [Body1.bcInd Body2bcIndGlobal Body3bcIndGlobal];
     % profile on -historysize 2e9   % 20 million calls
-    Loadstep_old = 0;
     %START NEWTON'S METHOD   
     for i=1:steps
         converged=false;
@@ -209,12 +208,6 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
         Body2 = SubLoadingDispl(Body2, i, steps, LoadingStyle);
         Body3 = SubLoadingDispl(Body3, i, steps, LoadingStyle);
         AppliedDisp = [Body1.applied_disp Body2.applied_disp Body3.applied_disp];
-
-        % Duration and beginning of the loading step, for the sliding velocities
-        ContactVariable.TimeStep = Time*(Body1.Loadstep - Loadstep_old);
-        ContactVariable.q_start = {Body1.q,Body2.q,Body3.q};
-        ContactVariable.FrictionStart = true;
-        Loadstep_old = Body1.Loadstep;
      
         Fext1 = Body1.Fext;
         Fext2 = Body2.Fext;
@@ -270,7 +263,7 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
             end
 
             if ~status
-                error('Step %d: equilibrium is not found, reduce FrictionCoefficient or increase steps or FrictionVelocity',i)
+                error('Step %d: equilibrium is not found, reduce FrictionCoefficient or increase steps',i)
             end
 
             [ContactVariable,ContactConverged] = UpdateMultipliers({Body1,Body2,Body3},ContactType,ContactVariable);
@@ -300,8 +293,8 @@ clear Body1 Body2 Body3 ContactVariable % nothing may be left from a previous ru
     fprintf('Required axial reaction forces [Body1 Body2 Body3]: %.6g, %.6g, %.6g N\n',axialReactions);
     fprintf('Sum of axial reactions: %.6g N\n',sum(axialReactions));
     if ContactVariable.FrictionType == "Coulomb"
-        fprintf('Friction (mu = %g): sum of the friction forces at the points %.6g N, maximum sliding velocity %.3g m/s\n', ...
-            ContactVariable.FrictionCoefficient, sum(vecnorm(ContactVariable.FrictionForces,2,2)), max(vecnorm(ContactVariable.SlidingVelocity,2,2)));
+        fprintf('Friction (mu = %g): sum of the friction forces at the points %.6g N\n', ...
+            ContactVariable.FrictionCoefficient, sum(vecnorm(ContactVariable.FrictionForces,2,2)));
     end
     % 
     % % POST PROCESSING ###############################################

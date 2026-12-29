@@ -52,6 +52,9 @@ function Settings = LagrangeSettings(ContactVariable,Bodies)
             Settings.FrictionType = "None";
         case "coulomb"
             Settings.FrictionType = "Coulomb";
+            if ~isfield(Settings,'Velocity') || numel(Settings.Velocity) ~= numel(Bodies)
+                error("Coulomb friction needs ContactVariable.Velocity, one velocity along X for each body.");
+            end
         otherwise
             error("Friction type '%s' is not implemented, use ""None"" or ""Coulomb"".", Settings.FrictionType);
     end
@@ -69,8 +72,8 @@ function Settings = LagrangeSettings(ContactVariable,Bodies)
     if ~isfield(Settings,'FrictionLoad')
         Settings.FrictionLoad = 0; % Coulomb friction: force vector of all DOFs
     end
-    if ~isfield(Settings,'FrictionStart')
-        Settings.FrictionStart = true; % Coulomb friction: true until the first Newton loop of the loading step is finished
+    if ~isfield(Settings,'NormalChange')
+        Settings.NormalChange = []; % Coulomb friction: previous change of the normal forces
     end
     if ~isfield(Settings,'Relaxation')
         Settings.Relaxation = 1; % Coulomb friction: part of the change, which is applied to the normal forces

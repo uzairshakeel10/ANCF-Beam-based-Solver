@@ -8,28 +8,33 @@ Here are some notes:
 
 ## Coulomb friction between the tendons
 
-New script `TendonThreeSubTendons_Lagrange_Equality_friction_type.m`: contact type `"Lagrange"` with gap = 0, twist 30 degrees, and friction between the sliding tendons.
+New script `TendonThreeSubTendons_Lagrange_Equality_friction_type.m`: contact type `"Lagrange"` with gap = 0, twist 30 degrees, and friction between the tendons. The problem is static.
 
 - `FrictionType`: `"Coulomb"` or `"None"`. The friction coefficient `ContactVariable.FrictionCoefficient` (0.1) is an arbitrary value.
-- `Velocity1.X`, `Velocity2.X`, `Velocity3.X`: pulling velocities of the tendons along X, displacement = velocity * `Time`. The default values give 3, 2 and 1 mm.
-- The friction force at a contact point is `-mu * N * v/sqrt(|v|^2 + v0^2)`. `N` is the normal force, `v` the sliding velocity between the two tendons, and `v0` (`ContactVariable.FrictionVelocity`) smooths the jump at `v = 0`.
+- `Velocity1.X`, `Velocity2.X`, `Velocity3.X`: velocities of the tendons along X, used only in the friction law. They are independent of the displacements `Displacement1.Maginutude.X` etc., which stretch the tendons.
+- The friction force at a contact point is `-mu * N * v/sqrt(|v|^2 + v0^2)`. `N` is the normal force, `v` the velocity of the slave tendon minus the velocity of the master tendon (projected onto the contact surface), and `v0` (`ContactVariable.FrictionVelocity`) smooths the jump at `v = 0`.
 
-| Friction coefficient | Body1 | Body2 | Body3 | Sum of axial reactions |
-|---|---|---|---|---|
-| no friction | 321.12 N | 71.80 N | 19.34 N | 412.26 N |
-| 0.05 | 322.90 N | 71.26 N | 18.44 N | 412.61 N |
-| 0.1 | 325.73 N | 70.19 N | 17.25 N | 413.17 N |
-| 0.2 | 345.89 N | 61.16 N | 10.11 N | 417.16 N |
+Displacements 3, 2, 1 mm:
 
-- With 0.3 the script stops with an error in the first step: friction and normal forces increase each other without limit.
+| Friction coefficient | Velocities | Body1 | Body2 | Body3 | Sum of axial reactions |
+|---|---|---|---|---|---|
+| no friction | any | 321.12 N | 71.80 N | 19.34 N | 412.26 N |
+| 0.05 | 3, 2, 1 mm/s | 322.72 N | 71.11 N | 18.40 N | 412.24 N |
+| 0.1 | 3, 2, 1 mm/s | 324.34 N | 70.41 N | 17.47 N | 412.22 N |
+| 0.2 | 3, 2, 1 mm/s | 327.61 N | 68.98 N | 15.59 N | 412.18 N |
+| 0.3 | 3, 2, 1 mm/s | 330.95 N | 67.49 N | 13.70 N | 412.14 N |
+| 0.5 | 3, 2, 1 mm/s | 337.83 N | 64.37 N | 9.89 N | 412.09 N |
+| 0.1 | 1, 2, 3 mm/s | 317.98 N | 73.15 N | 21.19 N | 412.32 N |
+| 0.1 | 1, 1, 1 mm/s | 321.12 N | 71.80 N | 19.34 N | 412.26 N |
+
+- Only the direction of the velocity difference matters, not its size (if it is much larger than `v0`). Equal velocities give no friction.
 - Only points in compression have friction. With gap = 0, points can also be pulled together, these have none.
-- The size of the velocity has no effect, only its direction (if `v0` is scaled in the same way).
 
 Changed files:
 
-- `Contact/Lagrange/FrictionForce.m` (new): friction force and its derivative.
+- `Contact/Lagrange/FrictionForce.m` (new): friction force.
 - `Contact/Lagrange/LagrangeStep.m`: adds the friction force. Also, backtracking can now recover after a diverged iteration, before the invalid contact forces were kept.
-- `Contact/Lagrange/UpdateMultipliers.m`: the normal forces of the friction are fixed during the Newton loop and updated after it, until they don't change any more.
+- `Contact/Lagrange/UpdateMultipliers.m`: the friction is fixed during the Newton loop and updated after it, until it doesn't change any more.
 - `Contact/Lagrange/LagrangeSettings.m`: friction options, default is `"None"`.
 
 ## Tendon scripts for each contact type

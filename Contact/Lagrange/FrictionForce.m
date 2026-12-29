@@ -1,14 +1,10 @@
-function [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active)
+function [FrictionLoad,FrictionForces] = FrictionForce(Bodies,Settings)
 
-    % Coulomb friction: force = -mu * N * v/sqrt(|v|^2 + v0^2), v is the sliding velocity of the slave point
-    % along the master face, v0 smooths the jump at v = 0
-    if ~isfield(Settings,'TimeStep') || ~isfield(Settings,'q_start')
-        error("Coulomb friction needs ContactVariable.TimeStep and ContactVariable.q_start for each loading step.");
-    end
-
+    % Coulomb friction: force = -mu * N * v/sqrt(|v|^2 + v0^2), v is the given velocity of the slave body relative
+    % to the master body, projected onto the master face, v0 smooths the jump at v = 0
     mu = Settings.FrictionCoefficient;
     v0 = Settings.FrictionVelocity;
-    dt = Settings.TimeStep;
+    Normal = Settings.NormalForce;
 
     Pairs = ContactPairs(Bodies);
 
@@ -17,13 +13,8 @@ function [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active)
         offset(ii+1) = offset(ii) + Bodies{ii}.TotalDofs;
     end
 
-    Ff = zeros(offset(end),1); % friction force acting on the bodies
-    Kf = zeros(offset(end));   % its derivative dFf/dq (for the given normal force)
-
-    Normal = zeros(size(Active));
-    Normal(Active) = Settings.NormalForce(Active); % is updated in UpdateMultipliers
-    Settings.SlidingVelocity = zeros(numel(Active),3);
-    Settings.FrictionForces = zeros(numel(Active),3); % acting on the slave points
+    FrictionLoad = zeros(offset(end),1); % friction force acting on the bodies
+    FrictionForces = zeros(numel(Normal),3); % acting on the slave points
 
     counter = 0;
     for ii = 1:size(Pairs,1) % loop over all contact pairs
@@ -33,17 +24,14 @@ function [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active)
         PointIds = find(Normal(counter + (1:nPoints)) > 0);
 
         if ~isempty(PointIds)
+            Velocity = [Settings.Velocity(Pairs(ii,1)) - Settings.Velocity(Pairs(ii,2)); 0; 0]; % along X
+
             SurfaceShape1 = BuildBeamSurfaceMatrixLocal(Slave); % SurfacePoints = SurfaceShape * q
             SurfaceShape2 = BuildBeamSurfaceMatrixLocal(Master);
-
-            % Positions at the beginning of the loading step
-            q1 = full(Settings.q_start{Pairs(ii,1)}(:));
-            q2 = full(Settings.q_start{Pairs(ii,2)}(:));
-            Points1 = reshape(full(SurfaceShape1*q1),3,[]);
-            Points2 = reshape(full(SurfaceShape2*q2),3,[]);
+            Points1 = reshape(full(SurfaceShape1*Slave.q(:)),3,[]);
+            Points2 = reshape(full(SurfaceShape2*Master.q(:)),3,[]);
 
             DOFs = [offset(Pairs(ii,1)) + (1:Slave.TotalDofs), offset(Pairs(ii,2)) + (1:Master.TotalDofs)];
-            dq = [full(Slave.q(:)) - q1; full(Master.q(:)) - q2];
 
             for i = 1:numel(PointIds)
                 id = counter + PointIds(i);
@@ -64,23 +52,17 @@ function [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active)
                 X = T*(Corners - Center);
                 weights = 1/nEdges + (T*(Points1(:,PointIds(i)) - Center))'*((X*X')\X);
 
-                % Sliding velocity
+                ShapeSlave = full(SurfaceShape1(3*(PointIds(i)-1) + (1:3),:));
                 ShapeMaster = zeros(3,Master.TotalDofs);
                 for k = 1:nEdges
                     ShapeMaster = ShapeMaster + weights(k)*full(SurfaceShape2(3*(faceNodes(k)-1) + (1:3),:));
                 end
-                J = T*[full(SurfaceShape1(3*(PointIds(i)-1) + (1:3),:)) -ShapeMaster];
-                v = J*dq/dt;
-                v_norm = sqrt(v'*v + v0^2);
 
-                % Assemblance
-                N = Normal(id);
-                Ff_loc = -mu*N*v/v_norm;
-                Ff(DOFs) = Ff(DOFs) + J'*Ff_loc;
-                Kf(DOFs,DOFs) = Kf(DOFs,DOFs) - mu*N/dt * J'*(eye(2)/v_norm - v*v'/v_norm^3)*J;
-
-                Settings.SlidingVelocity(id,:) = (T'*v)';
-                Settings.FrictionForces(id,:) = (T'*Ff_loc)';
+                % Assemblance, opposite forces on the slave and master
+                v = T'*(T*Velocity);
+                Ff_loc = -mu*Normal(id)*v/sqrt(v'*v + v0^2);
+                FrictionLoad(DOFs) = FrictionLoad(DOFs) + [ShapeSlave -ShapeMaster]'*Ff_loc;
+                FrictionForces(id,:) = Ff_loc';
             end
         end
 
