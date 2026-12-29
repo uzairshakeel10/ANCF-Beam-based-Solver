@@ -41,7 +41,7 @@ function [ContactVariable,converged] = UpdateMultipliers(Bodies,ContactType,Cont
         [ContactVariable.FrictionLoad,ContactVariable.FrictionForces] = FrictionForce(Bodies,ContactVariable);
 
         % Convergence check
-        change = norm(ContactVariable.FrictionLoad - Load_old)/max(norm(ContactVariable.FrictionLoad),eps);
+        change = norm(ContactVariable.FrictionLoad - Load_old)/max([norm(ContactVariable.FrictionLoad), ContactVariable.FrictionCoefficient, eps]); % normal forces far below 1 N are not important
         fprintf('Friction update: relative change of the friction %.3e, sum of the normal forces %.4g N\n', change, sum(ContactVariable.NormalForce));
 
         if change < ContactVariable.OuterTolerance
