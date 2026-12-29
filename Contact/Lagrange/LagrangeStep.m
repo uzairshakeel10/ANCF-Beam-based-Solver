@@ -37,6 +37,10 @@ function [u,deltaf,Gap,Settings,ff] = LagrangeStep(Bodies,ContactType,ContactVar
             Force = Settings.Lambda;
     end
 
+    if ~all(isfinite(Force)) % the previous iteration has diverged, backtracking starts without contact forces
+        Force(:) = 0;
+    end
+
     if diverged % the calling script restarts from its best state
         deltaf = NaN;
         ff = NaN(size(u));
@@ -65,6 +69,18 @@ function [u,deltaf,Gap,Settings,ff] = LagrangeStep(Bodies,ContactType,ContactVar
 
     % Stiffness due to the turning of the contact normals
     Kg = GeometricStiffness(Bodies,Settings,Active,F); 
+
+    % Friction acts as external force as well
+    if Settings.FrictionType ~= "None"
+        if Settings.FrictionStart % beginning of the loading step: friction of the previous one
+            Fext = Fext + Settings.FrictionLoad;
+        else
+            [Ff,Kf,Settings] = FrictionForce(Bodies,Settings,Active);
+            Fext = Fext + Ff;
+            Ke = Ke - Kf;
+            Settings.FrictionLoad = Ff;
+        end
+    end
 
     ff = Fe - Fext - G'*F; % contact forces as external force
 

@@ -36,7 +36,24 @@ function Settings = LagrangeSettings(ContactVariable,Bodies)
         Settings.GapTolerance = 1e-6*CrossSize; % AugmentedLagrange: allowed gap
     end
     if ~isfield(Settings,'OuterTolerance')
-        Settings.OuterTolerance = 1e-3; % AugmentedLagrange: allowed relative change of the multipliers
+        Settings.OuterTolerance = 1e-3; % AugmentedLagrange, Coulomb friction: allowed relative change of the contact forces
+    end
+    if ~isfield(Settings,'FrictionType')
+        Settings.FrictionType = "None"; % Options: "None", "Coulomb"
+    end
+    if ~isfield(Settings,'FrictionCoefficient')
+        Settings.FrictionCoefficient = 0;
+    end
+    if ~isfield(Settings,'FrictionVelocity')
+        Settings.FrictionVelocity = 1e-5; % [m/s], smooths the friction around zero sliding velocity
+    end
+    switch lower(string(Settings.FrictionType))
+        case "none"
+            Settings.FrictionType = "None";
+        case "coulomb"
+            Settings.FrictionType = "Coulomb";
+        otherwise
+            error("Friction type '%s' is not implemented, use ""None"" or ""Coulomb"".", Settings.FrictionType);
     end
 
     % ########## State, kept between the iterations ###########################
@@ -45,6 +62,18 @@ function Settings = LagrangeSettings(ContactVariable,Bodies)
     end
     if ~isfield(Settings,'Force')
         Settings.Force = []; % AugmentedLagrange: contact forces of the inner problem
+    end
+    if ~isfield(Settings,'NormalForce')
+        Settings.NormalForce = zeros(nPoints,1); % Coulomb friction: normal forces, fixed during the Newton loop
+    end
+    if ~isfield(Settings,'FrictionLoad')
+        Settings.FrictionLoad = 0; % Coulomb friction: force vector of all DOFs
+    end
+    if ~isfield(Settings,'FrictionStart')
+        Settings.FrictionStart = true; % Coulomb friction: true until the first Newton loop of the loading step is finished
+    end
+    if ~isfield(Settings,'Relaxation')
+        Settings.Relaxation = 1; % Coulomb friction: part of the change, which is applied to the normal forces
     end
     if ~isfield(Settings,'Combinations')
         Settings.Combinations = []; % Equality: enforced combinations of the tied points
